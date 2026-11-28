@@ -102,7 +102,7 @@ describe('court picker', () => {
     expect(screen.getAllByText('Waiting for the desk')).toHaveLength(1);
     expect(screen.getByText('Match #15')).toBeTruthy();
     // The courts call sends the session token only as a bearer, nothing in the path.
-    expect(get).toHaveBeenCalledWith('/api/v1/umpire/courts', undefined, 'sess');
+    expect(get).toHaveBeenCalledWith('/umpire/courts', undefined, 'sess');
   });
 });
 
@@ -115,7 +115,7 @@ describe('serve choice', () => {
     fireEvent.press(screen.getByText('Start scoring'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
     expect(post).toHaveBeenCalledWith(
-      `/api/v1/umpire/matches/${M}/start`,
+      `/umpire/matches/${M}/start`,
       { serving: 'B' },
       'sess',
     );
@@ -278,7 +278,7 @@ describe('scoring and finishing', () => {
     );
     fireEvent.press(screen.getByLabelText('Yes, scores are final'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
-    expect(post).toHaveBeenCalledWith(`/api/v1/umpire/matches/${M}/finish`, {}, 'sess');
+    expect(post).toHaveBeenCalledWith(`/umpire/matches/${M}/finish`, {}, 'sess');
   });
 });
 

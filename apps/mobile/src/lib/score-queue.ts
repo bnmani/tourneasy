@@ -188,11 +188,7 @@ async function doFlush(matchId: string, token: string): Promise<FlushResult> {
     if (!next) return done(corrupt ? { corrupt: true } : {}, 0);
     let response: unknown;
     try {
-      response = await apiPost(
-        `/api/v1/umpire/matches/${matchId}/events`,
-        { events: [next] },
-        token,
-      );
+      response = await apiPost(`/umpire/matches/${matchId}/events`, { events: [next] }, token);
     } catch (error) {
       const blocked: BlockedInfo =
         error instanceof ApiError

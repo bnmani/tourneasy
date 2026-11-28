@@ -15,7 +15,7 @@ export type CourtItem = {
 
 export type TakeoverCreated = { id: string; courtId: string; status: string; expiresAt: string };
 
-const base = '/api/v1/umpire';
+const base = '/umpire';
 
 export const fetchCourts = (token: string) =>
   apiGet<{ courts: CourtItem[] }>(`${base}/courts`, undefined, token).then((r) => r.courts);
