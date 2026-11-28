@@ -610,5 +610,9 @@ export const nl: Record<string, string> = {
   "Women's doubles": 'Damesdubbel',
   "You haven't entered a tournament yet.": 'Je bent nog niet ingeschreven voor een toernooi.',
   '{fee} per participant': '{fee} per deelnemer',
+  Required: 'Verplicht',
+  'Add the required details: {fields}': 'Vul de verplichte gegevens in: {fields}',
+  'Add these required details first: {fields}': 'Vul eerst de verplichte gegevens in: {fields}',
+  'Please check: {fields}': 'Controleer: {fields}',
   'Get directions': 'Routebeschrijving',
 };
