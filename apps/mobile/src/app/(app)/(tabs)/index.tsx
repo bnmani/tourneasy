@@ -50,7 +50,7 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       let active = true;
-      fetchMyMatches()
+      fetchMyMatches(locale)
         .then((matches) => {
           const next = matches.find((m) =>
             ['SCHEDULED', 'CALLED', 'IN_PROGRESS'].includes(m.status),
@@ -71,7 +71,7 @@ export default function HomeScreen() {
       return () => {
         active = false;
       };
-    }, []),
+    }, [locale]),
   );
 
   return (

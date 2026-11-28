@@ -1,4 +1,4 @@
-import { apiHandler, json, requireApiActor } from '@/server/lib/api';
+import { apiHandler, json, requestLocale, requireApiActor } from '@/server/lib/api';
 import { myMatches } from '@/server/services/schedule-service';
 
 /**
@@ -6,7 +6,7 @@ import { myMatches } from '@/server/services/schedule-service';
  * then ones without a time. Internal player ids and check-in details are left out.
  */
 export const GET = apiHandler(async (request) => {
-  const matches = await myMatches(await requireApiActor(request));
+  const matches = await myMatches(await requireApiActor(request), requestLocale(request));
   return json({
     data: matches.map((m) => ({
       id: m.id,
