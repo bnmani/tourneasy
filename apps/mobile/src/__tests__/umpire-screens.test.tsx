@@ -114,11 +114,7 @@ describe('serve choice', () => {
     fireEvent.press(screen.getByLabelText('Side B serves first'));
     fireEvent.press(screen.getByText('Start scoring'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
-    expect(post).toHaveBeenCalledWith(
-      `/umpire/matches/${M}/start`,
-      { serving: 'B' },
-      'sess',
-    );
+    expect(post).toHaveBeenCalledWith(`/umpire/matches/${M}/start`, { serving: 'B' }, 'sess');
     expect(post.mock.invocationCallOrder[0]!).toBeLessThan(
       mockRouter.replace.mock.invocationCallOrder[0]!,
     );
