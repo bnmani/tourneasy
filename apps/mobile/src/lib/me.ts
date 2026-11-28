@@ -47,12 +47,14 @@ export type PublicPlayer = {
 /** An optional email kind with on/off (GET /me/notification-preferences). */
 export type EmailPreference = { type: string; enabled: boolean };
 
-async function list<T>(path: string): Promise<T[]> {
-  const body = await signedIn<{ data: T[] }>('GET', path);
+async function list<T>(path: string, headers?: Record<string, string>): Promise<T[]> {
+  const body = await signedIn<{ data: T[] }>('GET', path, undefined, headers);
   return body?.data ?? [];
 }
 
-export const fetchMyMatches = () => list<MyMatch>('/me/matches');
+/** Matches in the app language, so event names read in Dutch or English. */
+export const fetchMyMatches = (locale: string) =>
+  list<MyMatch>('/me/matches', { 'Accept-Language': locale });
 export const fetchMyEntries = () => list<MyEntry>('/me/registrations');
 export const fetchFollowing = () => list<PublicPlayer>('/me/following');
 

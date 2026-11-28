@@ -88,7 +88,7 @@ export default function ScheduleTab() {
 
   // Each list loads on its own, so one that fails doesn't hide the other.
   const load = useCallback(async () => {
-    const [m, e] = await Promise.allSettled([fetchMyMatches(), fetchMyEntries()]);
+    const [m, e] = await Promise.allSettled([fetchMyMatches(locale), fetchMyEntries()]);
     if (m.status === 'fulfilled') setMatches(m.value);
     if (e.status === 'fulfilled') setEntries(e.value);
     setFailed({ matches: m.status === 'rejected', entries: e.status === 'rejected' });

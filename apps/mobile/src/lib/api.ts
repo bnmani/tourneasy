@@ -81,10 +81,16 @@ export async function apiGet<T>(
 }
 
 /** POST a JSON body and return the parsed answer. */
-export async function apiPost<T>(path: string, body: unknown, token?: string): Promise<T> {
+export async function apiPost<T>(
+  path: string,
+  body: unknown,
+  token?: string,
+  extraHeaders?: Record<string, string>,
+): Promise<T> {
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
+    ...extraHeaders,
   };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
@@ -106,8 +112,9 @@ export async function apiSend<T>(
   path: string,
   body?: unknown,
   token?: string,
+  extraHeaders?: Record<string, string>,
 ): Promise<T | null> {
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }

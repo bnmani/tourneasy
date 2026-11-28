@@ -74,7 +74,7 @@ export function UmpireSessionProvider({
 
   const finishSignIn = useCallback(async (body: Record<string, string>) => {
     const deviceId = await getDeviceId();
-    const result = await apiPost<SignInResponse>('/api/v1/umpire/sign-in', { ...body, deviceId });
+    const result = await apiPost<SignInResponse>('/umpire/sign-in', { ...body, deviceId });
     const next: UmpireSession = {
       token: result.sessionToken,
       umpireId: result.umpireId,

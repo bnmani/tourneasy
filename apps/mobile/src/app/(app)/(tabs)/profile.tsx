@@ -19,6 +19,7 @@ import { ApiError, apiGet } from '@/lib/api';
 import { dateLocaleTag, useLocale, useT } from '@/lib/i18n';
 import { disciplineOptions, disciplinesFor } from '@/lib/links';
 import { fetchFollowing, fetchMyEntries, type MyEntry, type PublicPlayer } from '@/lib/me';
+import { missingRequiredFields, PROFILE_FIELD_LABELS } from '@/lib/profile-required';
 import { useSession, type LevelRef, type Profile } from '@/lib/session';
 import { font, useColors } from '@/theme';
 
@@ -66,16 +67,31 @@ export default function ProfileScreen() {
   }
 
   async function save(patch: Partial<Profile>) {
+    // Check the required fields first, so the message names what is still missing.
+    const missing = missingRequiredFields({ ...profile, ...patch });
+    if (missing.length > 0) {
+      Alert.alert(
+        t('Could not save'),
+        t('Add these required details first: {fields}', {
+          fields: missing.map((label) => t(label)).join(', '),
+        }),
+      );
+      return;
+    }
     try {
       await updateProfile(patch);
       setEditing(null);
     } catch (error) {
-      const message = error instanceof Error ? error.message : t('Try again in a moment.');
-      // Name the rejected fields, so a validation error says what to fix.
+      // Name the rejected fields in words, so a validation error says what to fix.
       const fields = error instanceof ApiError ? Object.keys(error.fields) : [];
+      const names = fields.map((key) => t(PROFILE_FIELD_LABELS[key] ?? key)).join(', ');
       Alert.alert(
         t('Could not save'),
-        fields.length > 0 ? `${message}\n(${fields.join(', ')})` : message,
+        fields.length > 0
+          ? t('Please check: {fields}', { fields: names })
+          : error instanceof Error
+            ? error.message
+            : t('Try again in a moment.'),
       );
     }
   }
@@ -299,21 +315,26 @@ function DetailsCard({
     .filter((option) => option !== undefined)
     .map((option) => t(option.label));
 
+  const missing = missingRequiredFields(profile).map((label) => t(label));
+
   return (
     <View style={styles.details}>
+      {missing.length > 0 ? (
+        <Hint>{t('Add the required details: {fields}', { fields: missing.join(', ') })}</Hint>
+      ) : null}
       <Card>
         {editing === 'name' ? (
           <NameEdit profile={profile} onCancel={close} onSave={onSave} />
         ) : (
           <Row
-            label={t('Name')}
-            value={`${profile.firstName} ${profile.lastName}`}
+            label={`${t('Name')} *`}
+            value={`${profile.firstName} ${profile.lastName}`.trim() || t('Required')}
             onPress={() => setEditing('name')}
           />
         )}
         <Row
-          label={t('Date of birth')}
-          value={displayDate(profile.dateOfBirth)}
+          label={`${t('Date of birth')} *`}
+          value={profile.dateOfBirth ? displayDate(profile.dateOfBirth) : t('Required')}
           locked
           hint={t("Set at sign-up and can't be changed")}
         />
@@ -321,11 +342,11 @@ function DetailsCard({
           <GenderEdit profile={profile} onCancel={close} onSave={onSave} />
         ) : (
           <Row
-            label={t('Gender')}
+            label={`${t('Gender')} *`}
             value={
               profile.gender
                 ? t(genderOptions.find((option) => option.code === profile.gender)?.label ?? '')
-                : t('Not set')
+                : t('Required')
             }
             onPress={() => setEditing('gender')}
           />
@@ -349,8 +370,8 @@ function DetailsCard({
           <MobileEdit profile={profile} onCancel={close} onSave={onSave} />
         ) : (
           <Row
-            label={t('Mobile number')}
-            value={profile.mobile}
+            label={`${t('Mobile number')} *`}
+            value={profile.mobile || t('Required')}
             onPress={() => setEditing('mobile')}
           />
         )}
@@ -443,7 +464,7 @@ function DetailsCard({
           <LocaleEdit profile={profile} onCancel={close} onSave={onSave} />
         ) : (
           <Row
-            label={t('Language for emails')}
+            label={`${t('Language for emails')} *`}
             value={profile.locale === 'nl' ? 'Nederlands' : 'English'}
             onPress={() => setEditing('locale')}
           />

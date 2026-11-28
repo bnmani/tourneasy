@@ -67,7 +67,7 @@ describe('score queue', () => {
     post.mockResolvedValue({ applied: 1 });
     const result = await flush(M, 'tok');
     expect(post.mock.calls.map((c) => c[1].events[0].seq)).toEqual([1, 2]);
-    expect(post.mock.calls[0][0]).toBe(`/api/v1/umpire/matches/${M}/events`);
+    expect(post.mock.calls[0][0]).toBe(`/umpire/matches/${M}/events`);
     expect(post.mock.calls[0][2]).toBe('tok');
     expect(result).toEqual({ sent: 2, remaining: 0 });
     expect(await pending(M)).toEqual([]);

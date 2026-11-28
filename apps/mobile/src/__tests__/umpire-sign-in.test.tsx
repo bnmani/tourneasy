@@ -59,7 +59,7 @@ describe('umpire sign-in', () => {
     for (const key of ['1', '2', '3', '4', '5', '6']) fireEvent.press(screen.getByLabelText(key));
     fireEvent.press(screen.getByLabelText('Sign in'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalledWith('/umpire/courts'));
-    expect(post).toHaveBeenCalledWith('/api/v1/umpire/sign-in', {
+    expect(post).toHaveBeenCalledWith('/umpire/sign-in', {
       pin: '123456',
       deviceId: '00000000-0000-4000-8000-000000000001',
     });

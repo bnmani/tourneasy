@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
-import { ApiError, apiPost } from '@/lib/api';
+import { ApiError } from '@/lib/api';
+import { umpirePost } from '@/lib/umpire-api';
 import { recordServerState } from '@/lib/match-state';
 
 /** One tap, as the server expects it. `seq` orders the events within a match. */
@@ -188,11 +189,7 @@ async function doFlush(matchId: string, token: string): Promise<FlushResult> {
     if (!next) return done(corrupt ? { corrupt: true } : {}, 0);
     let response: unknown;
     try {
-      response = await apiPost(
-        `/api/v1/umpire/matches/${matchId}/events`,
-        { events: [next] },
-        token,
-      );
+      response = await umpirePost(`/umpire/matches/${matchId}/events`, { events: [next] }, token);
     } catch (error) {
       const blocked: BlockedInfo =
         error instanceof ApiError

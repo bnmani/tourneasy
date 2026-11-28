@@ -237,9 +237,12 @@ export async function signedIn<T>(
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
   body?: unknown,
+  headers?: Record<string, string>,
 ): Promise<T | null> {
   const run = (token: string) =>
-    method === 'GET' ? apiGet<T>(path, undefined, token) : apiSend<T>(method, path, body, token);
+    method === 'GET'
+      ? apiGet<T>(path, undefined, token, headers)
+      : apiSend<T>(method, path, body, token, headers);
   if (accessToken) {
     try {
       return await run(accessToken);

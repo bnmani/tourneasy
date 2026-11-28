@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { apiGet } from '@/lib/api';
+import { umpireGet } from '@/lib/umpire-api';
 import { seedSeq } from '@/lib/seq-counter';
 
 export type MatchState = {
@@ -50,7 +50,7 @@ export async function recordServerState(matchId: string, reply: unknown): Promis
  * seq. Call it when a match screen opens and before the first tap.
  */
 export async function loadMatchState(matchId: string, token: string): Promise<MatchState> {
-  const reply = await apiGet<MatchState>(`/api/v1/umpire/matches/${matchId}`, undefined, token);
+  const reply = await umpireGet<MatchState>(`/umpire/matches/${matchId}`, token);
   await recordServerState(matchId, reply);
   return (await readMatchState(matchId)) ?? reply;
 }

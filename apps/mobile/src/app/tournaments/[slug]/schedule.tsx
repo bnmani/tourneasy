@@ -84,7 +84,7 @@ export default function TournamentScheduleScreen() {
   useEffect(() => {
     if (!profile) return;
     let active = true;
-    fetchMyMatches()
+    fetchMyMatches(locale)
       .then((matches) => {
         if (active) {
           setMine(new Set(matches.filter((m) => m.tournament.slug === slug).map((m) => m.id)));

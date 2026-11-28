@@ -1071,12 +1071,12 @@ export async function matchesOfPlayers(
 }
 
 /** My matches (published schedules only), upcoming first, then played ones. */
-export async function myMatches(actor: Actor) {
+export async function myMatches(actor: Actor, locale: 'nl' | 'en' = actor.locale) {
   const player = await prisma.playerProfile.findFirst({
     where: { userId: actor.userId, deletedAt: null },
     select: { id: true },
   });
-  return player ? matchesOfPlayers([player.id], actor.locale) : [];
+  return player ? matchesOfPlayers([player.id], locale) : [];
 }
 
 /** Desk view: every match of the published draws with what the desk needs, per filter. */
