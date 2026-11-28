@@ -102,7 +102,9 @@ describe('court picker', () => {
     expect(screen.getAllByText('Waiting for the desk')).toHaveLength(1);
     expect(screen.getByText('Match #15')).toBeTruthy();
     // The courts call sends the session token only as a bearer, nothing in the path.
-    expect(get).toHaveBeenCalledWith('/umpire/courts', undefined, 'sess');
+    expect(get).toHaveBeenCalledWith('/umpire/courts', undefined, 'sess', {
+      'X-Device-Id': expect.any(String),
+    });
   });
 });
 
@@ -114,7 +116,9 @@ describe('serve choice', () => {
     fireEvent.press(screen.getByLabelText('Side B serves first'));
     fireEvent.press(screen.getByText('Start scoring'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
-    expect(post).toHaveBeenCalledWith(`/umpire/matches/${M}/start`, { serving: 'B' }, 'sess');
+    expect(post).toHaveBeenCalledWith(`/umpire/matches/${M}/start`, { serving: 'B' }, 'sess', {
+      'X-Device-Id': expect.any(String),
+    });
     expect(post.mock.invocationCallOrder[0]!).toBeLessThan(
       mockRouter.replace.mock.invocationCallOrder[0]!,
     );
@@ -274,7 +278,9 @@ describe('scoring and finishing', () => {
     );
     fireEvent.press(screen.getByLabelText('Yes, scores are final'));
     await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
-    expect(post).toHaveBeenCalledWith(`/umpire/matches/${M}/finish`, {}, 'sess');
+    expect(post).toHaveBeenCalledWith(`/umpire/matches/${M}/finish`, {}, 'sess', {
+      'X-Device-Id': expect.any(String),
+    });
   });
 });
 
