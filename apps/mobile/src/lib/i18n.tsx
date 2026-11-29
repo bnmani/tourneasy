@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { setRequestLanguage } from '@/lib/api';
 
 import { nl } from '@/lib/i18n-nl';
 import { LOCALE_KEY, readPref, writePref } from '@/lib/prefs';
@@ -22,6 +23,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     setLocaleState(value);
     writePref(LOCALE_KEY, value);
   }, []);
+  setRequestLanguage(locale);
   const value = useMemo(() => ({ locale, setLocale }), [locale, setLocale]);
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }

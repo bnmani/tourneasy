@@ -2,6 +2,13 @@
 export const API_BASE_URL: string =
   process.env.EXPO_PUBLIC_API_URL ?? 'https://test.tourneasy.app/api/v1';
 
+/** The app's language, sent with every request so the server answers (and its messages) in it. */
+let requestLanguage: 'en' | 'nl' = 'en';
+
+export function setRequestLanguage(value: 'en' | 'nl'): void {
+  requestLanguage = value;
+}
+
 /** An error answer from the API. `code` is stable; `message` is already in the device's language. */
 export class ApiError extends Error {
   readonly status: number;
@@ -69,7 +76,11 @@ export async function apiGet<T>(
   token?: string,
   extraHeaders?: Record<string, string>,
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Accept-Language': requestLanguage,
+    ...extraHeaders,
+  };
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -90,6 +101,7 @@ export async function apiPost<T>(
   const headers: Record<string, string> = {
     Accept: 'application/json',
     'Content-Type': 'application/json',
+    'Accept-Language': requestLanguage,
     ...extraHeaders,
   };
   if (token) {
@@ -114,7 +126,11 @@ export async function apiSend<T>(
   token?: string,
   extraHeaders?: Record<string, string>,
 ): Promise<T | null> {
-  const headers: Record<string, string> = { Accept: 'application/json', ...extraHeaders };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Accept-Language': requestLanguage,
+    ...extraHeaders,
+  };
   if (body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
