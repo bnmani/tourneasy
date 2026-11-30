@@ -121,7 +121,9 @@ export function FoodTab({
                   <Text
                     style={[styles.closed, { color: colors.muted, borderColor: colors.border }]}
                   >
-                    {t('Ordering is closed. Show the QR code at the food desk to collect your order.')}
+                    {t(
+                      'Ordering is closed. Show the QR code at the food desk to collect your order.',
+                    )}
                   </Text>
                 ) : null}
 

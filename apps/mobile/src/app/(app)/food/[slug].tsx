@@ -48,7 +48,8 @@ export default function FoodOrderScreen() {
 
   const items = useMemo(() => (menu?.offered ? menu.items : []), [menu]);
   const chosen = useMemo(
-    () => items.filter((i) => (counts[i.id] ?? 0) > 0).map((i) => ({ item: i, qty: counts[i.id]! })),
+    () =>
+      items.filter((i) => (counts[i.id] ?? 0) > 0).map((i) => ({ item: i, qty: counts[i.id]! })),
     [items, counts],
   );
   const totalCents = chosen.reduce((n, c) => n + c.item.priceCents * c.qty, 0);
@@ -73,7 +74,9 @@ export default function FoodOrderScreen() {
       const message = {
         paid: t('Your order is paid. Show the QR code at the food desk to collect it.'),
         placed: t('Your order is placed. Pay at the food desk when you collect it.'),
-        processing: t('Your payment is being processed. Your order shows under Food once it is paid.'),
+        processing: t(
+          'Your payment is being processed. Your order shows under Food once it is paid.',
+        ),
       }[outcome];
       Alert.alert(t('Order placed'), message, [{ text: t('OK'), onPress: () => router.back() }]);
     } catch (error) {
@@ -186,7 +189,9 @@ export default function FoodOrderScreen() {
               );
             })}
             <Text style={[styles.note, { color: colors.muted }]}>
-              {t('Allergies? Check the allergens per item, and ask at the counter if you’re unsure.')}
+              {t(
+                'Allergies? Check the allergens per item, and ask at the counter if you’re unsure.',
+              )}
             </Text>
           </>
         ) : null}
