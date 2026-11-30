@@ -181,7 +181,8 @@ function CheckoutForm({ returnUrl, amountLabel }: { returnUrl: string; amountLab
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <PaymentElement options={{ layout: 'tabs' }} />
+      {/* No Link: we don't offer to save card details for later payments. */}
+      <PaymentElement options={{ layout: 'tabs', wallets: { link: 'never' } }} />
       {error && (
         <p role="alert" className="text-sm text-destructive">
           {error}

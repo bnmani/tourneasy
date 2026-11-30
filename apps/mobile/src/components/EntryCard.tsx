@@ -14,14 +14,119 @@ import { font, useColors } from '@/theme';
  * One of my entries: dates, status, category and partner, with Pay and Withdraw when allowed.
  * Used on the Schedule tab and in Profile → My entries.
  */
+/** Entries I can pay now, by tournament: these go through one checkout together. */
+function payable(entry: MyEntry): boolean {
+  return entry.canPay && entry.paymentStatus === 'UNPAID';
+}
+
+/**
+ * My entries as cards. When two or more entries in one tournament still need paying, a checkout
+ * card above them pays them all at once (the website prices the categories together), and the
+ * cards themselves show no Pay button.
+ */
+export function EntryList({
+  entries,
+  dateTag,
+  onChanged,
+}: {
+  entries: MyEntry[];
+  dateTag: string;
+  onChanged: () => void;
+}) {
+  const together = new Map<string, MyEntry[]>();
+  for (const e of entries.filter(payable)) {
+    together.set(e.tournament.slug, [...(together.get(e.tournament.slug) ?? []), e]);
+  }
+  const shown = new Set<string>();
+  return (
+    <>
+      {entries.map((entry) => {
+        const group = together.get(entry.tournament.slug) ?? [];
+        const checkout = group.length > 1;
+        const first = checkout && !shown.has(entry.tournament.slug);
+        if (first) shown.add(entry.tournament.slug);
+        return (
+          <View key={entry.id} style={styles.listItem}>
+            {first ? <CheckoutCard entries={group} onChanged={onChanged} /> : null}
+            <EntryCard
+              entry={entry}
+              dateTag={dateTag}
+              onChanged={onChanged}
+              payInCheckout={checkout && payable(entry)}
+            />
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
+/** Pays every unpaid entry of one tournament in one go. */
+function CheckoutCard({ entries, onChanged }: { entries: MyEntry[]; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const colors = useColors();
+  const t = useT();
+  const { locale } = useLocale();
+  const totalCents = entries.reduce((n, e) => n + (e.amountDueCents ?? 0), 0);
+  const total = formatCents(totalCents, locale);
+  return (
+    <Card>
+      <View style={styles.checkout}>
+        <Text style={[styles.player, { color: colors.fg }]}>{entries[0]!.tournament.name}</Text>
+        <View style={styles.cardTop}>
+          <Hint>{t('{n} entries to pay', { n: entries.length })}</Hint>
+          <Text style={[styles.total, { color: colors.fg }]}>{total}</Text>
+        </View>
+        <Button
+          title={busy ? t('Opening…') : t('Pay all {amount}', { amount: total })}
+          disabled={busy}
+          onPress={async () => {
+            setBusy(true);
+            await payAndTell(
+              entries.map((e) => e.participantId),
+              t,
+              onChanged,
+            );
+            setBusy(false);
+          }}
+        />
+      </View>
+    </Card>
+  );
+}
+
+/** Opens the payment sheet for these shares and tells the player how it went. */
+async function payAndTell(participantIds: string[], t: TranslateFn, onChanged: () => void) {
+  try {
+    const outcome = await payShares(participantIds);
+    if (outcome !== 'canceled') {
+      Alert.alert(
+        outcome === 'processing' ? t('Payment received') : t('Paid'),
+        outcome === 'processing'
+          ? t('Your bank is still confirming the payment. Your entry updates by itself.')
+          : t('Thank you. You get a receipt by email.'),
+      );
+      onChanged();
+    }
+  } catch (caught) {
+    Alert.alert(
+      t('Payment not finished'),
+      caught instanceof Error ? caught.message : t('Something went wrong. Try again.'),
+    );
+  }
+}
+
 export function EntryCard({
   entry,
   dateTag,
   onChanged,
+  payInCheckout = false,
 }: {
   entry: MyEntry;
   dateTag: string;
   onChanged: () => void;
+  /** Paid together with the tournament's other entries, so no Pay button of its own. */
+  payInCheckout?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   const colors = useColors();
@@ -54,9 +159,9 @@ export function EntryCard({
         <Text style={[styles.player, { color: colors.fg }]}>{entry.tournament.name}</Text>
         <Hint>{[category, partner].filter(Boolean).join(' · ')}</Hint>
       </Pressable>
-      {entry.canPay || entry.canWithdraw ? (
+      {(payable(entry) && !payInCheckout) || entry.canWithdraw ? (
         <View style={styles.actions}>
-          {entry.canPay && entry.paymentStatus === 'UNPAID' ? (
+          {payable(entry) && !payInCheckout ? (
             <View style={styles.action}>
               <Button
                 title={
@@ -88,25 +193,8 @@ export function EntryCard({
 
   async function pay() {
     setBusy(true);
-    try {
-      const outcome = await payShares([entry.participantId]);
-      if (outcome !== 'canceled') {
-        Alert.alert(
-          outcome === 'processing' ? t('Payment received') : t('Paid'),
-          outcome === 'processing'
-            ? t('Your bank is still confirming the payment. Your entry updates by itself.')
-            : t('Thank you. You get a receipt by email.'),
-        );
-        onChanged();
-      }
-    } catch (caught) {
-      Alert.alert(
-        t('Payment not finished'),
-        caught instanceof Error ? caught.message : t('Something went wrong. Try again.'),
-      );
-    } finally {
-      setBusy(false);
-    }
+    await payAndTell([entry.participantId], t, onChanged);
+    setBusy(false);
   }
 
   function withdraw() {
@@ -184,4 +272,7 @@ const styles = StyleSheet.create({
   player: { fontSize: 16, fontFamily: font.medium },
   actions: { flexDirection: 'row', gap: 10, paddingHorizontal: 14, paddingBottom: 14 },
   action: { flex: 1 },
+  listItem: { gap: 12 },
+  checkout: { padding: 14, gap: 10 },
+  total: { fontSize: 17, fontFamily: font.semibold, fontVariant: ['tabular-nums'] },
 });

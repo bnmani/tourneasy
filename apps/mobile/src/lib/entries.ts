@@ -1,6 +1,11 @@
-import { initPaymentSheet, initStripe, presentPaymentSheet } from '@stripe/stripe-react-native';
+import {
+  initPaymentSheet,
+  initStripe,
+  LinkDisplay,
+  presentPaymentSheet,
+} from '@stripe/stripe-react-native';
 
-import { signedIn } from '@/lib/session';
+import { currentProfile, signedIn, type Profile } from '@/lib/session';
 import type { Localized } from '@/lib/tournaments';
 
 /** A category I could enter (GET /tournaments/{slug}/entry-options). */
@@ -131,6 +136,9 @@ export async function showPaymentSheet(
     merchantDisplayName: 'Tourneasy',
     returnURL: 'tourneasy://stripe-redirect',
     allowsDelayedPaymentMethods: false,
+    defaultBillingDetails: billingDetails(currentProfile()),
+    // No Link: players aren't offered to save their card or details for later payments.
+    link: { display: LinkDisplay.NEVER },
   });
   if (init.error) throw new Error(init.error.message);
   const result = await presentPaymentSheet();
@@ -139,6 +147,21 @@ export async function showPaymentSheet(
     throw new Error(result.error.message);
   }
   return 'done';
+}
+
+/**
+ * Fills the payment sheet with what we already know, so the player doesn't type their name and
+ * email again (Link's email too). The country starts on the Netherlands, where tournaments are;
+ * the player can still change it.
+ */
+export function billingDetails(profile: Profile | null) {
+  if (!profile) return { address: { country: 'NL' } };
+  const name = [profile.firstName, profile.prefix, profile.lastName].filter(Boolean).join(' ');
+  return {
+    ...(name ? { name } : {}),
+    ...(profile.email ? { email: profile.email } : {}),
+    address: { country: 'NL' },
+  };
 }
 
 export function formatCents(cents: number, locale: string): string {

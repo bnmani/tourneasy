@@ -373,6 +373,8 @@ export const nl: Record<string, string> = {
   Past: 'Afgelopen',
   Pay: 'Betalen',
   'Pay {amount}': 'Betaal {amount}',
+  'Pay all {amount}': 'Alles betalen {amount}',
+  '{n} entries to pay': '{n} inschrijvingen te betalen',
   'Payment not finished': 'Betaling niet afgerond',
   'Payment received': 'Betaling ontvangen',
   'Players I follow': 'Spelers die ik volg',
