@@ -93,7 +93,12 @@ export default function HomeScreen() {
             >
               {/* The icon is a native view that would take the tap; let it reach the button. */}
               <View pointerEvents="none">
-                <SymbolView name="bell" size={20} tintColor={colors.fg} />
+                {/* A plain SF Symbol name draws nothing on Android: give it the Material name too. */}
+                <SymbolView
+                  name={{ ios: 'bell', android: 'notifications', web: 'notifications' }}
+                  size={20}
+                  tintColor={colors.fg}
+                />
               </View>
             </IconButton>
             {unread > 0 ? (

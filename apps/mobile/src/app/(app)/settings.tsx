@@ -50,6 +50,7 @@ export default function SettingsScreen() {
   }
 
   const themeOptions = [
+    { value: 'sporty' as const, label: t('Sporty') },
     { value: 'light' as const, label: t('Light') },
     { value: 'dark' as const, label: t('Dark') },
     { value: 'system' as const, label: t('System') },

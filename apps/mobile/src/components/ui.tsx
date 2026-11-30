@@ -65,6 +65,8 @@ export function Button({
 }) {
   const colors = useColors();
   const destructive = variant === 'destructive';
+  // The main button is filled with the theme's button colour; the others stay card coloured.
+  const main = variant === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
@@ -75,15 +77,20 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: colors.card,
-          borderColor: destructive ? colors.destructive : colors.border,
+          backgroundColor: main ? colors.button : colors.card,
+          borderColor: destructive ? colors.destructive : main ? colors.button : colors.border,
           boxShadow: pressed && !disabled ? colors.liftPressed : colors.lift,
         },
         pressed && !disabled && styles.buttonPressed,
         disabled && styles.disabled,
       ]}
     >
-      <Text style={[styles.buttonText, { color: destructive ? colors.destructive : colors.fg }]}>
+      <Text
+        style={[
+          styles.buttonText,
+          { color: destructive ? colors.destructive : main ? colors.buttonFg : colors.fg },
+        ]}
+      >
         {title}
       </Text>
     </Pressable>

@@ -9,10 +9,6 @@ import type { FoodOrder, FoodTournament, MyFood } from '@/lib/food';
 import { dateLocaleTag, useLocale, useT } from '@/lib/i18n';
 import { font, useColors } from '@/theme';
 
-/** Same lime as the live badge: something to act on now. */
-const READY_BG = '#c8f135';
-const READY_TEXT = '#16202a';
-
 type Group = { slug: string; name: string; open: FoodTournament | null; orders: FoodOrder[] };
 
 /** Tournaments where I can order come first, then tournaments with past orders. */
@@ -180,7 +176,15 @@ function OrderCard({
             {t('Collected')}
           </Text>
         ) : (
-          <Text style={[styles.tag, styles.ready]}>{t('To collect')}</Text>
+          <Text
+            style={[
+              styles.tag,
+              // Same colour as the live badge: something to act on now.
+              { backgroundColor: colors.live, borderColor: colors.live, color: colors.liveFg },
+            ]}
+          >
+            {t('To collect')}
+          </Text>
         )}
         <Text style={[styles.amount, { color: colors.fg }]}>{total}</Text>
         <View style={open ? styles.chevronOpen : undefined}>
@@ -287,7 +291,6 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
     overflow: 'hidden',
   },
-  ready: { backgroundColor: READY_BG, borderColor: READY_BG, color: READY_TEXT },
   amount: {
     marginLeft: 'auto',
     fontSize: 15,
