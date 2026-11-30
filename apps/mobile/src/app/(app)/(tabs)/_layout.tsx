@@ -1,12 +1,13 @@
 import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
-import { SymbolView, type SFSymbol } from 'expo-symbols';
+import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 
 import { useT } from '@/lib/i18n';
 import { useColors } from '@/theme';
 
-// SF Symbols: outline when not selected, filled when selected, like the iOS system apps.
-function tabIcon(name: SFSymbol, filled: SFSymbol) {
+// iOS: SF Symbols, outline when not selected and filled when selected, like the system apps.
+// Android: Material Symbols (a plain SF Symbol name renders nothing on Android).
+function tabIcon(name: SFSymbol, filled: SFSymbol, android: AndroidSymbol) {
   function TabIcon({
     color,
     focused,
@@ -16,7 +17,13 @@ function tabIcon(name: SFSymbol, filled: SFSymbol) {
     focused: boolean;
     size: number;
   }) {
-    return <SymbolView name={focused ? filled : name} tintColor={color} size={size} />;
+    return (
+      <SymbolView
+        name={{ ios: focused ? filled : name, android, web: android }}
+        tintColor={color}
+        size={size}
+      />
+    );
   }
   return TabIcon;
 }
@@ -35,25 +42,34 @@ export default function TabsLayout() {
     >
       <Tabs.Screen
         name="index"
-        options={{ title: t('Home'), tabBarIcon: tabIcon('house', 'house.fill') }}
+        options={{ title: t('Home'), tabBarIcon: tabIcon('house', 'house.fill', 'home') }}
       />
       <Tabs.Screen
         name="tournaments"
-        options={{ title: t('Tournaments'), tabBarIcon: tabIcon('trophy', 'trophy.fill') }}
+        options={{
+          title: t('Tournaments'),
+          tabBarIcon: tabIcon('trophy', 'trophy.fill', 'trophy'),
+        }}
       />
       <Tabs.Screen
         name="schedule"
-        options={{ title: t('Schedule'), tabBarIcon: tabIcon('calendar', 'calendar') }}
+        options={{
+          title: t('Schedule'),
+          tabBarIcon: tabIcon('calendar', 'calendar', 'calendar_month'),
+        }}
       />
       <Tabs.Screen
         name="players"
-        options={{ title: t('Players'), tabBarIcon: tabIcon('person.2', 'person.2.fill') }}
+        options={{
+          title: t('Players'),
+          tabBarIcon: tabIcon('person.2', 'person.2.fill', 'group'),
+        }}
       />
       <Tabs.Screen
         name="profile"
         options={{
           title: t('Profile'),
-          tabBarIcon: tabIcon('person.crop.circle', 'person.crop.circle.fill'),
+          tabBarIcon: tabIcon('person.crop.circle', 'person.crop.circle.fill', 'account_circle'),
         }}
       />
     </Tabs>

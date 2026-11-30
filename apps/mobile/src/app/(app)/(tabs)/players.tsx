@@ -4,7 +4,7 @@ import { useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PlayerRow } from '@/components/PlayerRow';
-import { Heading, Hint } from '@/components/ui';
+import { CLEAR_SPACE, ClearButton, Heading, Hint } from '@/components/ui';
 import { apiGet } from '@/lib/api';
 import { useT } from '@/lib/i18n';
 import { fetchFollowing, type PublicPlayer } from '@/lib/me';
@@ -64,20 +64,23 @@ export default function PlayersTab() {
         ListHeaderComponent={
           <View style={styles.header}>
             <Heading>{t('Players')}</Heading>
-            <TextInput
-              accessibilityLabel={t('Search players')}
-              placeholder={t('Name, club or member number')}
-              placeholderTextColor={colors.muted}
-              value={query}
-              onChangeText={setQuery}
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-              returnKeyType="search"
-              style={[
-                styles.search,
-                { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
-              ]}
-            />
+            <View>
+              <TextInput
+                accessibilityLabel={t('Search players')}
+                placeholder={t('Name, club or member number')}
+                placeholderTextColor={colors.muted}
+                value={query}
+                onChangeText={setQuery}
+                autoCorrect={false}
+                returnKeyType="search"
+                style={[
+                  styles.search,
+                  { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
+                  query ? { paddingRight: CLEAR_SPACE } : null,
+                ]}
+              />
+              {query ? <ClearButton onPress={() => setQuery('')} /> : null}
+            </View>
             <Text style={[styles.sectionTitle, { color: colors.fg }]}>
               {searching ? t('Results') : t('Following')}
             </Text>
