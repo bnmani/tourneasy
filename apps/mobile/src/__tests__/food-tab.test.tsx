@@ -87,7 +87,9 @@ describe('Profile › Food', () => {
     expect(screen.queryByLabelText('Order food')).toBeNull();
     expect(screen.queryByLabelText('Order more food')).toBeNull();
     expect(
-      screen.getByText('Ordering is closed. Show the QR code at the food desk to collect your order.'),
+      screen.getByText(
+        'Ordering is closed. Show the QR code at the food desk to collect your order.',
+      ),
     ).toBeTruthy();
     // b2 is the first still to collect, so it is the open one.
     expect(screen.getByLabelText('Pickup QR code for order F-B2')).toBeTruthy();

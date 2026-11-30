@@ -182,7 +182,11 @@ export default function TournamentScheduleScreen() {
                 autoCorrect={false}
                 style={[
                   styles.search,
-                  { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
+                  {
+                    backgroundColor: colors.card,
+                    borderColor: colors.inputBorder,
+                    color: colors.fg,
+                  },
                   query ? { paddingRight: CLEAR_SPACE } : null,
                 ]}
               />
