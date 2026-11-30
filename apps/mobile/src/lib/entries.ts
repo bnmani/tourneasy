@@ -108,9 +108,26 @@ export async function payShares(participantIds: string[], code?: string): Promis
   if (!checkout) throw new Error('The payment could not be started.');
   if (!checkout.clientSecret || !checkout.orderId) return 'free';
 
-  await initStripe({ publishableKey: checkout.publishableKey, urlScheme: 'tourneasy' });
+  if ((await showPaymentSheet(checkout.clientSecret, checkout.publishableKey)) === 'canceled') {
+    return 'canceled';
+  }
+  // Ask the website, which checks with Stripe, rather than trusting the phone.
+  const order = await signedIn<OrderStatus>('GET', `/me/orders/${checkout.orderId}`);
+  return order?.status === 'PAID' ? 'paid' : 'processing';
+}
+
+/**
+ * Shows Stripe's payment sheet for a payment the website started. Returns 'canceled' when the
+ * player closes it and 'done' when Stripe accepted it; throws on a real failure. The caller then
+ * asks the website for the outcome.
+ */
+export async function showPaymentSheet(
+  clientSecret: string,
+  publishableKey: string,
+): Promise<'done' | 'canceled'> {
+  await initStripe({ publishableKey, urlScheme: 'tourneasy' });
   const init = await initPaymentSheet({
-    paymentIntentClientSecret: checkout.clientSecret,
+    paymentIntentClientSecret: clientSecret,
     merchantDisplayName: 'Tourneasy',
     returnURL: 'tourneasy://stripe-redirect',
     allowsDelayedPaymentMethods: false,
@@ -121,9 +138,7 @@ export async function payShares(participantIds: string[], code?: string): Promis
     if (result.error.code === 'Canceled') return 'canceled';
     throw new Error(result.error.message);
   }
-  // Ask the website, which checks with Stripe, rather than trusting the phone.
-  const order = await signedIn<OrderStatus>('GET', `/me/orders/${checkout.orderId}`);
-  return order?.status === 'PAID' ? 'paid' : 'processing';
+  return 'done';
 }
 
 export function formatCents(cents: number, locale: string): string {

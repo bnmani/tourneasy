@@ -615,4 +615,69 @@ export const nl: Record<string, string> = {
   'Add these required details first: {fields}': 'Vul eerst de verplichte gegevens in: {fields}',
   'Please check: {fields}': 'Controleer: {fields}',
   'Get directions': 'Routebeschrijving',
+  'Clear text': 'Tekst wissen',
+
+  // Food ordering (Profile › Food and the order screen)
+  Food: 'Eten',
+  'Order food': 'Eten bestellen',
+  'Order more food': 'Meer eten bestellen',
+  'Order by {date}': 'Bestellen tot {date}',
+  'Check order': 'Bestelling controleren',
+  'Check your order': 'Controleer je bestelling',
+  'Change order': 'Bestelling wijzigen',
+  'Order placed': 'Besteld',
+  'Not ordered': 'Niet besteld',
+  OK: 'OK',
+  'Your order is paid. Show the QR code at the food desk to collect it.':
+    'Je bestelling is betaald. Laat de QR-code zien bij de etensbalie om hem op te halen.',
+  'Your order is placed. Pay at the food desk when you collect it.':
+    'Je bestelling is geplaatst. Betaal bij de etensbalie als je hem ophaalt.',
+  'Your payment is being processed. Your order shows under Food once it is paid.':
+    'Je betaling wordt verwerkt. Je bestelling staat onder Eten zodra hij betaald is.',
+  'This tournament has no food ordering.': 'Bij dit toernooi kun je geen eten bestellen.',
+  'Ordering food is closed for this tournament.': 'Eten bestellen is gesloten voor dit toernooi.',
+  'Only players entered in this tournament can order food.':
+    'Alleen spelers die zijn ingeschreven voor dit toernooi kunnen eten bestellen.',
+  'The menu could not be loaded. Try again in a moment.':
+    'Het menu kon niet worden geladen. Probeer het zo opnieuw.',
+  'The menu is empty for now.': 'Het menu is nog leeg.',
+  'Sold out': 'Uitverkocht',
+  '{left} left': 'Nog {left}',
+  'Allergens: {list}': 'Allergenen: {list}',
+  'No allergens': 'Geen allergenen',
+  'Fewer {name}': 'Minder {name}',
+  'More {name}': 'Meer {name}',
+  'Allergies? Check the allergens per item, and ask at the counter if you’re unsure.':
+    'Allergieën? Bekijk de allergenen per item en vraag het bij de balie als je twijfelt.',
+  'Collect at: {place}. Your QR code appears under Food after payment.':
+    'Ophalen bij: {place}. Je QR-code staat na betaling onder Eten.',
+  'Collect at the food desk. Your QR code appears under Food after payment.':
+    'Ophalen bij de etensbalie. Je QR-code staat na betaling onder Eten.',
+  'Collect at: {place}': 'Ophalen bij: {place}',
+  'Show this QR code at the food desk.': 'Laat deze QR-code zien bij de etensbalie.',
+  'Please wait…': 'Even geduld…',
+  'Your food orders could not be loaded. Pull down to try again.':
+    'Je etensbestellingen konden niet worden geladen. Trek omlaag om het opnieuw te proberen.',
+  'Ordering is closed. Show the QR code at the food desk to collect your order.':
+    'Bestellen is gesloten. Laat de QR-code zien bij de etensbalie om je bestelling op te halen.',
+  'Order {number}, {total}': 'Bestelling {number}, {total}',
+  'To collect': 'Ophalen',
+  Collected: 'Opgehaald',
+  'Collected {date}': 'Opgehaald {date}',
+  'To pay at pickup': 'Betalen bij ophalen',
+  'Pickup QR code for order {number}': 'QR-code om bestelling {number} op te halen',
+  Gluten: 'Gluten',
+  Crustaceans: 'Schaaldieren',
+  Eggs: 'Eieren',
+  Fish: 'Vis',
+  Peanuts: 'Pinda’s',
+  Soy: 'Soja',
+  Milk: 'Melk',
+  'Tree nuts': 'Noten',
+  Celery: 'Selderij',
+  Mustard: 'Mosterd',
+  Sesame: 'Sesam',
+  Sulphites: 'Sulfiet',
+  Lupin: 'Lupine',
+  Molluscs: 'Weekdieren',
 };
