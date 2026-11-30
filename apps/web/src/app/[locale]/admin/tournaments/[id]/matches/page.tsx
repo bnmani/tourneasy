@@ -229,9 +229,8 @@ export default async function DeskPage({ params, searchParams }: Props) {
                 title={td(busy ? 'courtBusy' : 'courtFree', { number: c.number })}
                 className={cn(
                   'inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums',
-                  busy
-                    ? 'border-orange-400 bg-orange-50 text-orange-800 dark:bg-orange-950/40 dark:text-orange-300'
-                    : 'border-green-600 bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-300',
+                  'text-black',
+                  busy ? 'border-[#FF7A3D] bg-[#FF7A3D]' : 'border-[#C8F135] bg-[#C8F135]',
                 )}
               >
                 {c.number}
