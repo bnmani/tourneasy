@@ -745,6 +745,34 @@ describe('on court (D116)', () => {
     await recordResult(actor, other.id, win, meta);
     await startMatch(actor, sharing.id, meta);
   });
+
+  it('shows a court busy only for a match on court today, not one left from an earlier day', async () => {
+    const actor = await admin();
+    const { t, event } = await setup('ROUND_ROBIN', 4);
+    await generateDraw(actor, event.id, meta, seededRng(1));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    const first = await prisma.match.findFirstOrThrow({
+      where: { draw: { eventId: event.id } },
+      include: { slot: { include: { court: true } } },
+      orderBy: [{ slot: { startsAt: 'asc' } }, { matchNumber: 'asc' }],
+    });
+    await startMatch(actor, first.id, meta);
+    const moveTo = (startsAt: Date) =>
+      prisma.courtSlot.update({
+        where: { matchId: first.id },
+        data: { startsAt, endsAt: new Date(startsAt.getTime() + 30 * 60_000) },
+      });
+
+    await moveTo(new Date());
+    expect((await deskMatches(actor, t.id, 'now')).busyCourts).toContain(first.slot!.court.number);
+
+    // Left on court three days ago without a result: the court is free again.
+    await moveTo(new Date(Date.now() - 3 * 86_400_000));
+    expect((await deskMatches(actor, t.id, 'now')).busyCourts).not.toContain(
+      first.slot!.court.number,
+    );
+  });
 });
 
 describe('court times left behind by a removed draw (D118)', () => {

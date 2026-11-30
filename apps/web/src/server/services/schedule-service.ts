@@ -6,6 +6,7 @@
 import { prisma, type Prisma } from '@tourneasy/db';
 import {
   amsterdamLocalToUtc,
+  amsterdamToday,
   applyEvents,
   defaultRestMinutes,
   slotMinutes,
@@ -1180,12 +1181,23 @@ export async function deskMatches(
       : view === 'next'
         ? withSwap.filter((i) => i.status === 'SCHEDULED' && i.ready)
         : withSwap.filter((i) => done(i.status)).reverse();
-  // Courts in use at this venue, by number: any tournament's match on court counts.
+  // Courts in use at this venue, by number: any tournament's match on court today counts.
+  // Matches from earlier days left on court (no result entered) don't block a court.
+  const today = amsterdamToday();
+  const nextDay = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   const venueBusy = t.venue
     ? await prisma.match.findMany({
         where: {
           status: { in: ['IN_PROGRESS', 'CALLED'] },
-          slot: { court: { venueId: t.venue.id } },
+          slot: {
+            court: { venueId: t.venue.id },
+            startsAt: {
+              gte: amsterdamLocalToUtc(`${today}T00:00`)!,
+              lt: amsterdamLocalToUtc(`${nextDay}T00:00`)!,
+            },
+          },
         },
         select: { slot: { select: { court: { select: { number: true } } } } },
       })
