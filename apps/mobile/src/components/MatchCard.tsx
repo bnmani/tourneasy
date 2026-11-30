@@ -5,12 +5,6 @@ import { useT, type TranslateFn } from '@/lib/i18n';
 import { courtName, type ScheduleMatch } from '@/lib/schedule';
 import { font, useColors, type Colors } from '@/theme';
 
-/** Red dot on the Live pill. Fixed so it reads on the pill in both themes. */
-const LIVE_DOT = '#d64533';
-/** Live pill: lime in both themes, with dark text so it reads on lime. */
-const LIVE_BG = '#c8f135';
-const LIVE_TEXT = '#16202a';
-
 /**
  * One match, scoreboard style. The court sits in a tile on the left. Next to it are the category
  * and round, with the time below, and the status on the right. Under that, each side has a row:
@@ -130,9 +124,11 @@ function StatusBadge({
   const label = statusLabel(match.status, t);
   if (match.status === 'IN_PROGRESS' || match.status === 'CALLED') {
     return (
-      <View style={[styles.badge, styles.livePill, { backgroundColor: LIVE_BG }]}>
-        {match.status === 'IN_PROGRESS' ? <View style={styles.dot} /> : null}
-        <Text style={[styles.badgeText, { color: LIVE_TEXT }]}>{label}</Text>
+      <View style={[styles.badge, styles.livePill, { backgroundColor: colors.live }]}>
+        {match.status === 'IN_PROGRESS' ? (
+          <View style={[styles.dot, { backgroundColor: colors.liveFg }]} />
+        ) : null}
+        <Text style={[styles.badgeText, { color: colors.liveFg }]}>{label}</Text>
       </View>
     );
   }
@@ -248,7 +244,7 @@ const styles = StyleSheet.create({
     paddingVertical: 1,
   },
   livePill: { paddingLeft: 7, paddingRight: 9 },
-  dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: LIVE_DOT },
+  dot: { width: 7, height: 7, borderRadius: 4 },
   badgeText: { fontSize: 12, lineHeight: 16, fontFamily: font.bold },
   side: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   names: { flex: 1, minWidth: 0 },

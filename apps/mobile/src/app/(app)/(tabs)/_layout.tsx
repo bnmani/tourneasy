@@ -1,4 +1,4 @@
-import type { ColorValue } from 'react-native';
+import { Platform, Text, type ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { SymbolView, type AndroidSymbol, type SFSymbol } from 'expo-symbols';
 
@@ -28,6 +28,19 @@ function tabIcon(name: SFSymbol, filled: SFSymbol, android: AndroidSymbol) {
   return TabIcon;
 }
 
+function AndroidTabLabel({ color, children }: { color: ColorValue; children: string }) {
+  return (
+    <Text
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.85}
+      style={{ color, fontSize: 12, textAlign: 'center' }}
+    >
+      {children}
+    </Text>
+  );
+}
+
 export default function TabsLayout() {
   const colors = useColors();
   const t = useT();
@@ -38,6 +51,9 @@ export default function TabsLayout() {
         tabBarActiveTintColor: colors.fg,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: { backgroundColor: colors.bg, borderTopColor: colors.border },
+        // Android draws the labels small (10): two sizes up so they are easy to read. A long
+        // label ("Tournaments") shrinks just enough to fit instead of being cut off.
+        ...(Platform.OS === 'android' ? { tabBarLabel: AndroidTabLabel } : {}),
       }}
     >
       <Tabs.Screen

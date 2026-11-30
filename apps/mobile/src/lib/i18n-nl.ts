@@ -158,6 +158,7 @@ export const nl: Record<string, string> = {
   SECURITY: 'BEVEILIGING',
   PRIVACY: 'PRIVACY',
   LEGAL: 'JURIDISCH',
+  Sporty: 'Sportief',
   Light: 'Licht',
   Dark: 'Donker',
   System: 'Systeem',

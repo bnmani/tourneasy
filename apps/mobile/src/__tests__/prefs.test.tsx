@@ -40,4 +40,30 @@ describe('theme preference', () => {
     );
     expect(screen.getByTestId('theme').props.children).toBe('light:light');
   });
+
+  it('remembers Sporty and gives it its own colours', () => {
+    function SportyProbe() {
+      const { preference, colors, setPreference } = useTheme();
+      return (
+        <Pressable testID="choose-sporty" onPress={() => setPreference('sporty')}>
+          <Text testID="theme">{`${preference}:${colors.bg}:${colors.button}`}</Text>
+        </Pressable>
+      );
+    }
+    const first = render(
+      <ThemeProvider>
+        <SportyProbe />
+      </ThemeProvider>,
+    );
+    fireEvent.press(screen.getByTestId('choose-sporty'));
+    expect(SecureStore.setItem).toHaveBeenCalledWith('pref.theme', 'sporty');
+    first.unmount();
+
+    render(
+      <ThemeProvider>
+        <SportyProbe />
+      </ThemeProvider>,
+    );
+    expect(screen.getByTestId('theme').props.children).toBe('sporty:#0e1a2e:#c8f135');
+  });
 });
