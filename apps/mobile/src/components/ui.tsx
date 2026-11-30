@@ -8,8 +8,10 @@ import {
   View,
   type TextInputProps,
 } from 'react-native';
+import { SymbolView } from 'expo-symbols';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { useT } from '@/lib/i18n';
 import { font, useColors } from '@/theme';
 
 export function Screen({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
@@ -105,22 +107,56 @@ export function TextLink({
   );
 }
 
+/**
+ * The (x) at the right end of a text box: empties it in one tap. Sits inside the box, so the
+ * box needs `paddingRight: CLEAR_SPACE` while it shows.
+ */
+export function ClearButton({ onPress }: { onPress: () => void }) {
+  const colors = useColors();
+  const t = useT();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('Clear text')}
+      onPress={onPress}
+      hitSlop={8}
+      style={styles.clear}
+    >
+      <SymbolView
+        name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
+        tintColor={colors.muted}
+        size={20}
+      />
+    </Pressable>
+  );
+}
+
+/** Room on the right of a text box for the clear button. */
+export const CLEAR_SPACE = 44;
+
 type FieldProps = TextInputProps & { label: string; hint?: string };
 
 export function Field({ label, hint, ...input }: FieldProps) {
   const colors = useColors();
+  const clearable =
+    input.editable !== false && !!input.value && !!input.onChangeText && !input.multiline;
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: colors.fg }]}>{label}</Text>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={colors.muted}
-        style={[
-          styles.input,
-          { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
-        ]}
-        {...input}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={colors.muted}
+          {...input}
+          style={[
+            styles.input,
+            { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
+            input.style,
+            clearable && { paddingRight: CLEAR_SPACE },
+          ]}
+        />
+        {clearable ? <ClearButton onPress={() => input.onChangeText?.('')} /> : null}
+      </View>
       {hint ? <Hint>{hint}</Hint> : null}
     </View>
   );
@@ -328,6 +364,15 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     paddingHorizontal: 14,
     fontSize: 16,
+  },
+  clear: {
+    position: 'absolute',
+    right: 0,
+    top: 0,
+    bottom: 0,
+    width: CLEAR_SPACE,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   card: { borderWidth: 1, borderRadius: 16 },
   cardInner: { borderRadius: 15, overflow: 'hidden' },

@@ -12,7 +12,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { MatchCard } from '@/components/MatchCard';
-import { Heading, Hint, Segmented, TextLink } from '@/components/ui';
+import { CLEAR_SPACE, ClearButton, Heading, Hint, Segmented, TextLink } from '@/components/ui';
 import { dateLocaleTag, useLocale, useT } from '@/lib/i18n';
 import { fetchMyMatches } from '@/lib/me';
 import {
@@ -172,19 +172,22 @@ export default function TournamentScheduleScreen() {
                 setTab(value);
               }}
             />
-            <TextInput
-              accessibilityLabel={t('Search the schedule')}
-              placeholder={t('Name, club, court or category')}
-              placeholderTextColor={colors.muted}
-              value={query}
-              onChangeText={setQuery}
-              autoCorrect={false}
-              clearButtonMode="while-editing"
-              style={[
-                styles.search,
-                { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
-              ]}
-            />
+            <View>
+              <TextInput
+                accessibilityLabel={t('Search the schedule')}
+                placeholder={t('Name, club, court or category')}
+                placeholderTextColor={colors.muted}
+                value={query}
+                onChangeText={setQuery}
+                autoCorrect={false}
+                style={[
+                  styles.search,
+                  { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
+                  query ? { paddingRight: CLEAR_SPACE } : null,
+                ]}
+              />
+              {query ? <ClearButton onPress={() => setQuery('')} /> : null}
+            </View>
             {profile && mine.size > 0 ? (
               <View style={styles.mineRow}>
                 <Text style={[styles.mineLabel, { color: colors.fg }]}>{t('Only my matches')}</Text>

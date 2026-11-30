@@ -1,4 +1,5 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/ui';
 import { useT } from '@/lib/i18n';
@@ -20,14 +21,29 @@ export function MenuSheet({
 }) {
   const colors = useColors();
   const t = useT();
+  // Keep the last button above the Android navigation bar and the iPhone home indicator.
+  const insets = useSafeAreaInsets();
   return (
-    <Modal transparent visible={visible} animationType="slide" onRequestClose={onClose}>
+    <Modal
+      transparent
+      visible={visible}
+      animationType="slide"
+      onRequestClose={onClose}
+      statusBarTranslucent
+      navigationBarTranslucent
+    >
       <Pressable
         style={[styles.scrim, { backgroundColor: colors.scrim }]}
         onPress={onClose}
         accessibilityLabel={t('Close menu')}
       />
-      <View accessibilityRole="menu" style={[styles.sheet, { backgroundColor: colors.card }]}>
+      <View
+        accessibilityRole="menu"
+        style={[
+          styles.sheet,
+          { backgroundColor: colors.card, paddingBottom: Math.max(28, insets.bottom + 12) },
+        ]}
+      >
         <View style={[styles.handle, { backgroundColor: colors.border }]} />
         <Text style={[styles.title, { color: colors.muted }]}>{title}</Text>
         {items.map((item) => (
@@ -71,7 +87,6 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 22,
     paddingHorizontal: 20,
     paddingTop: 10,
-    paddingBottom: 28,
   },
   handle: { width: 40, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 8 },
   title: { fontSize: 13, paddingVertical: 6, paddingHorizontal: 4 },

@@ -7,6 +7,9 @@ import { font, useColors, type Colors } from '@/theme';
 
 /** Red dot on the Live pill. Fixed so it reads on the pill in both themes. */
 const LIVE_DOT = '#d64533';
+/** Live pill: lime in both themes, with dark text so it reads on lime. */
+const LIVE_BG = '#c8f135';
+const LIVE_TEXT = '#16202a';
 
 /**
  * One match, scoreboard style. The court sits in a tile on the left. Next to it are the category
@@ -127,9 +130,9 @@ function StatusBadge({
   const label = statusLabel(match.status, t);
   if (match.status === 'IN_PROGRESS' || match.status === 'CALLED') {
     return (
-      <View style={[styles.badge, styles.livePill, { backgroundColor: colors.fg }]}>
+      <View style={[styles.badge, styles.livePill, { backgroundColor: LIVE_BG }]}>
         {match.status === 'IN_PROGRESS' ? <View style={styles.dot} /> : null}
-        <Text style={[styles.badgeText, { color: colors.bg }]}>{label}</Text>
+        <Text style={[styles.badgeText, { color: LIVE_TEXT }]}>{label}</Text>
       </View>
     );
   }
