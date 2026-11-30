@@ -229,6 +229,14 @@ export function currentAccessToken(): string | null {
   return accessToken;
 }
 
+/** The signed-in player's profile, kept in step by SessionProvider, for code outside React. */
+let signedInProfile: Profile | null = null;
+
+/** The signed-in player's profile, or null when nobody is signed in or it hasn't loaded. */
+export function currentProfile(): Profile | null {
+  return signedInProfile;
+}
+
 /**
  * A signed-in request. The access token is short-lived, so on a 401 the login is renewed
  * once from the stored refresh token and the request is tried again.
@@ -422,6 +430,11 @@ export function SessionProvider({
   const [profile, setProfile] = useState<Profile | null>(null);
   // Until the stored login has been checked, the app shows nothing, so nobody is sent to Welcome by mistake.
   const [ready, setReady] = useState(false);
+
+  // Code outside React (the payment sheet) reads the profile through currentProfile().
+  useEffect(() => {
+    signedInProfile = profile;
+  }, [profile]);
 
   useEffect(() => {
     let active = true;

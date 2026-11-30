@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 
-import { EntryCard } from '@/components/EntryCard';
+import { EntryList } from '@/components/EntryCard';
 import { FoodTab } from '@/components/FoodTab';
 import { PlayerRow } from '@/components/PlayerRow';
 import { MenuSheet } from '@/components/MenuSheet';
@@ -244,8 +244,8 @@ function MyEntries() {
 
   const upcoming = (entries ?? []).filter((e) => !e.past);
   const past = (entries ?? []).filter((e) => e.past);
-  const card = (entry: MyEntry) => (
-    <EntryCard key={entry.id} entry={entry} dateTag={dateTag} onChanged={() => void load()} />
+  const list = (items: MyEntry[]) => (
+    <EntryList entries={items} dateTag={dateTag} onChanged={() => void load()} />
   );
 
   return (
@@ -265,13 +265,13 @@ function MyEntries() {
           <Hint>{t('Tournaments you enter show here.')}</Hint>
         </View>
       ) : null}
-      {upcoming.length > 0 ? <View style={styles.entriesSection}>{upcoming.map(card)}</View> : null}
+      {upcoming.length > 0 ? <View style={styles.entriesSection}>{list(upcoming)}</View> : null}
       {past.length > 0 ? (
         <View style={styles.entriesSection}>
           <Text style={[styles.entriesTitle, { color: colors.muted }]}>
             {t('Past tournaments')}
           </Text>
-          {past.map(card)}
+          {list(past)}
         </View>
       ) : null}
     </ScrollView>

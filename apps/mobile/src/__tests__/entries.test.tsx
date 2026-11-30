@@ -111,6 +111,27 @@ describe('Schedule tab', () => {
     expect(screen.getByText('App Tournament')).toBeTruthy();
   });
 
+  it('pays two unpaid entries of one tournament in one checkout', async () => {
+    mockParams = { view: 'entries' };
+    const unpaid = {
+      ...entry,
+      status: 'PENDING' as const,
+      paymentStatus: 'UNPAID',
+      amountDueCents: 1250,
+      canPay: true,
+      canWithdraw: true,
+    };
+    jest
+      .mocked(fetchMyEntries)
+      .mockResolvedValue([unpaid, { ...unpaid, id: 'r2', participantId: 'p2', doubles: true }]);
+    renderSchedule();
+    await act(async () => {});
+    expect(screen.getByText('2 entries to pay')).toBeTruthy();
+    expect(screen.getAllByText(/^Pay all/)).toHaveLength(1);
+    expect(screen.queryByText(/^Pay €/)).toBeNull();
+    expect(screen.getAllByText('Withdraw')).toHaveLength(2);
+  });
+
   it('opens on my matches otherwise', async () => {
     mockParams = {};
     renderSchedule();

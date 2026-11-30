@@ -3,7 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { EntryCard } from '@/components/EntryCard';
+import { EntryList } from '@/components/EntryCard';
 import { MatchCard } from '@/components/MatchCard';
 import { Heading, Hint, Segmented } from '@/components/ui';
 import { dateLocaleTag, useLocale, useT, type TranslateFn } from '@/lib/i18n';
@@ -176,14 +176,7 @@ export default function ScheduleTab() {
           upcomingEntries.length === 0 ? (
             <Empty title={t('No entries yet')} text={t('Tournaments you enter show here.')} />
           ) : (
-            upcomingEntries.map((entry) => (
-              <EntryCard
-                key={entry.id}
-                entry={entry}
-                dateTag={dateTag}
-                onChanged={() => void load()}
-              />
-            ))
+            <EntryList entries={upcomingEntries} dateTag={dateTag} onChanged={() => void load()} />
           )
         ) : null}
       </ScrollView>
