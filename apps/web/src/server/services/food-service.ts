@@ -693,6 +693,99 @@ export async function myFoodOrders(actor: Actor) {
   );
 }
 
+/** The pickup QR as a PNG data URL, for the app (it shows images, not SVG). */
+const pickupQrPng = (orderNumber: string) =>
+  QRCode.toDataURL(orderNumber, { margin: 1, errorCorrectionLevel: 'M', width: 480 });
+
+/**
+ * The app's Food tab: the tournaments the player entered where food can be ordered now, and the
+ * player's own orders. The app shows the tab only when one of the two has something. An order's
+ * pickup QR is there while it is still to collect.
+ */
+export async function myFood(actor: Actor, now = new Date()) {
+  const entered = await prisma.registrationParticipant.findMany({
+    where: {
+      active: true,
+      player: { userId: actor.userId },
+      registration: { status: { in: ['PENDING', 'CONFIRMED', 'WAITLISTED'] } },
+    },
+    select: { registration: { select: { event: { select: { tournamentId: true } } } } },
+  });
+  const enteredIds = [...new Set(entered.map((e) => e.registration.event.tournamentId))];
+  const candidates = enteredIds.length
+    ? await prisma.tournament.findMany({
+        where: {
+          id: { in: enteredIds },
+          isPublished: true,
+          deletedAt: null,
+          foodOrderingOn: true,
+          foodCutoffAt: { gt: now },
+        },
+        orderBy: { startsOn: 'asc' },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          startsOn: true,
+          foodCutoffAt: true,
+          foodPickupInfo: true,
+        },
+      })
+    : [];
+  const open = [];
+  for (const t of candidates) if (await foodAllowed(t.id)) open.push(t);
+  const openIds = new Set(open.map((t) => t.id));
+
+  const orders = await prisma.foodOrder.findMany({
+    where: {
+      userId: actor.userId,
+      guestName: null,
+      // Paid, or to pay at pickup. An online payment that never finished isn't an order.
+      OR: [{ status: 'PAID' }, { status: 'PENDING', stripePaymentIntentId: null }],
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+    include: {
+      lines: true,
+      tournament: { select: { id: true, slug: true, name: true, foodPickupInfo: true } },
+    },
+  });
+
+  return {
+    tournaments: open.map((t) => ({
+      slug: t.slug,
+      name: t.name,
+      startsOn: t.startsOn,
+      orderBy: t.foodCutoffAt,
+      pickupInfo: t.foodPickupInfo,
+    })),
+    orders: await Promise.all(
+      orders.map(async (o) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        payAtPickup: o.status === 'PENDING',
+        collectedAt: o.collectedAt,
+        paidAt: o.paidAt,
+        createdAt: o.createdAt,
+        totalCents: o.totalCents,
+        tournament: {
+          slug: o.tournament.slug,
+          name: o.tournament.name,
+          pickupInfo: o.tournament.foodPickupInfo,
+          orderingOpen: openIds.has(o.tournament.id),
+        },
+        lines: o.lines.map((l) => ({
+          name: l.name,
+          quantity: l.quantity,
+          unitPriceCents: l.unitPriceCents,
+        })),
+        qrPng: o.collectedAt ? null : await pickupQrPng(o.orderNumber),
+      })),
+    ),
+  };
+}
+
 /** Handed out at the counter; an order paid at pickup is marked paid at the same time. */
 export async function markCollected(
   actor: Actor,

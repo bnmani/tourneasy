@@ -11,6 +11,7 @@ import {
   foodOrdersOfUser,
   foodToCollectCount,
   markCollected,
+  myFood,
   myFoodOrders,
   undoCollected,
   placeFoodOrder,
@@ -609,5 +610,58 @@ describe('food ordering (D87)', () => {
     await expect(foodOrdersOfUser(org.actor, player.userId)).rejects.toMatchObject({
       code: 'forbidden',
     });
+  });
+
+  it("feeds the app's Food tab: where to order, and the player's orders with a pickup QR", async () => {
+    const { owner, org, player, other, t } = await setup();
+    // Nothing to show yet: food isn't on, and the player has no orders.
+    expect(await myFood(player.actor)).toEqual({ tournaments: [], orders: [] });
+
+    await setFoodAccess(owner.actor, t.id, true, meta);
+    await saveFoodItem(
+      org.actor,
+      t.id,
+      null,
+      { name: 'Roll', price: '3,50', allergens: ['gluten'] },
+      meta,
+    );
+    await saveFoodSettings(
+      org.actor,
+      t.id,
+      { on: true, cutoffAt: '2099-01-01T20:00' },
+      meta,
+      toUtc,
+    );
+    // The entered player sees the tournament; someone without an entry doesn't.
+    const open = await myFood(player.actor);
+    expect(open.tournaments).toEqual([
+      expect.objectContaining({ slug: t.slug, name: 'Almere Open' }),
+    ]);
+    expect(await myFood(other.actor)).toEqual({ tournaments: [], orders: [] });
+
+    // No online payment set up: the order is to pay at pickup, with a PNG QR to show.
+    const roll = (await foodMenu(player.actor, t.slug))!.items[0]!;
+    await placeFoodOrder(player.actor, t.slug, { lines: [{ itemId: roll.id, quantity: 2 }] }, meta);
+    const [order] = (await myFood(player.actor)).orders;
+    expect(order).toMatchObject({
+      payAtPickup: true,
+      totalCents: 700,
+      collectedAt: null,
+      tournament: { slug: t.slug, orderingOpen: true },
+      lines: [{ name: 'Roll', quantity: 2, unitPriceCents: 350 }],
+    });
+    expect(order!.qrPng).toMatch(/^data:image\/png;base64,/);
+
+    // Collected at the desk: no QR any more.
+    await markCollected(org.actor, t.id, order!.id, meta);
+    const [collected] = (await myFood(player.actor)).orders;
+    expect(collected!.collectedAt).not.toBeNull();
+    expect(collected!.qrPng).toBeNull();
+
+    // After the deadline the tournament drops off; the order stays.
+    const later = await myFood(player.actor, new Date('2099-01-02T00:00:00Z'));
+    expect(later.tournaments).toEqual([]);
+    expect(later.orders).toHaveLength(1);
+    expect(later.orders[0]!.tournament.orderingOpen).toBe(false);
   });
 });

@@ -12,10 +12,12 @@ import {
 import { router, useFocusEffect } from 'expo-router';
 
 import { EntryCard } from '@/components/EntryCard';
+import { FoodTab } from '@/components/FoodTab';
 import { PlayerRow } from '@/components/PlayerRow';
 import { MenuSheet } from '@/components/MenuSheet';
 import { Button, Card, Chip, Field, Hint, IconButton, Row, Screen } from '@/components/ui';
 import { ApiError, apiGet } from '@/lib/api';
+import { fetchMyFood, hasFood, type MyFood } from '@/lib/food';
 import { dateLocaleTag, useLocale, useT } from '@/lib/i18n';
 import { disciplineOptions, disciplinesFor } from '@/lib/links';
 import { fetchFollowing, fetchMyEntries, type MyEntry, type PublicPlayer } from '@/lib/me';
@@ -38,7 +40,7 @@ type EditField =
   | 'locale'
   | 'publicProfile'
   | null;
-type TabName = 'Details' | 'My entries' | 'Followed';
+type TabName = 'Details' | 'My entries' | 'Food' | 'Followed';
 
 type ClubOption = { id: string; name: string; city: string | null };
 type LevelOption = { id: string; code: string };
@@ -61,6 +63,30 @@ export default function ProfileScreen() {
   const [tab, setTab] = useState<TabName>('Details');
   const [menuOpen, setMenuOpen] = useState(false);
   const [editing, setEditing] = useState<EditField>(null);
+  // Food shows as a tab only when there is a tournament to order for or an order to see.
+  const [food, setFood] = useState<MyFood | null>(null);
+  const [foodFailed, setFoodFailed] = useState(false);
+
+  const loadFood = useCallback(async () => {
+    try {
+      setFood(await fetchMyFood());
+      setFoodFailed(false);
+    } catch {
+      setFoodFailed(true);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadFood();
+    }, [loadFood]),
+  );
+
+  const showFood = hasFood(food);
+  const tabs: TabName[] = showFood
+    ? ['Details', 'My entries', 'Food', 'Followed']
+    : ['Details', 'My entries', 'Followed'];
+  const current: TabName = tab === 'Food' && !showFood ? 'Details' : tab;
 
   if (!profile) {
     return null;
@@ -124,8 +150,8 @@ export default function ProfileScreen() {
         </View>
 
         <View style={[styles.tabs, { borderBottomColor: colors.border }]}>
-          {(['Details', 'My entries', 'Followed'] as TabName[]).map((name) => {
-            const selected = tab === name;
+          {tabs.map((name) => {
+            const selected = current === name;
             return (
               <Pressable
                 key={name}
@@ -134,7 +160,12 @@ export default function ProfileScreen() {
                 onPress={() => setTab(name)}
                 style={[styles.tab, selected && { borderBottomColor: colors.primary }]}
               >
-                <Text style={[styles.tabText, { color: selected ? colors.primary : colors.muted }]}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  style={[styles.tabText, { color: selected ? colors.primary : colors.muted }]}
+                >
                   {t(name)}
                 </Text>
               </Pressable>
@@ -142,9 +173,11 @@ export default function ProfileScreen() {
           })}
         </View>
 
-        {tab === 'My entries' ? (
+        {current === 'My entries' ? (
           <MyEntries />
-        ) : tab === 'Followed' ? (
+        ) : current === 'Food' ? (
+          <FoodTab food={food} failed={foodFailed} onRefresh={loadFood} />
+        ) : current === 'Followed' ? (
           <FollowedPlayers />
         ) : (
           <ScrollView
@@ -800,11 +833,12 @@ function EmergencyEdit({ profile, onCancel, onSave }: EditProps) {
 }
 
 function LocaleEdit({ profile, onCancel, onSave }: EditProps) {
+  const colors = useColors();
   const t = useT();
   const [locale, setLocale] = useState<Profile['locale']>(profile.locale);
   return (
     <EditBlock>
-      <Text style={{ fontSize: 13 }}>{t('Language for emails')}</Text>
+      <Text style={{ fontSize: 13, color: colors.muted }}>{t('Language for emails')}</Text>
       <View style={styles.chips}>
         {languageOptions.map((option) => (
           <Chip
@@ -865,6 +899,7 @@ const styles = StyleSheet.create({
   tab: {
     flex: 1,
     minHeight: 48,
+    paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
     borderBottomWidth: 2,
