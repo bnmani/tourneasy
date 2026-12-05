@@ -368,11 +368,11 @@ export const eventSchema = z
     koPointsCap: optionalInt(11, 40),
     /** Rest between a player's matches in this category; empty = the tournament's (D56). */
     restMinutes: optionalInt(0, 180),
-    /** Prize places: winner and runner-up (2), or also third place (3). */
+    /** Prize places: winner and runner-up (2, the default), or also third place (3). */
     prizePlaces: z.coerce
       .number()
       .refine((n) => n === 2 || n === 3, 'invalid')
-      .default(3),
+      .default(2),
     isOpen: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {

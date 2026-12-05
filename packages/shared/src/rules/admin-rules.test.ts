@@ -89,6 +89,12 @@ describe('tournamentSchema', () => {
 });
 
 describe('eventSchema', () => {
+  it('gives prizes to the top 2 unless chosen otherwise', () => {
+    const base = { discipline: 'HE', fee: '10', drawType: 'KNOCKOUT' };
+    expect(eventSchema.parse(base).prizePlaces).toBe(2);
+    expect(eventSchema.parse({ ...base, prizePlaces: '3' }).prizePlaces).toBe(3);
+  });
+
   it('no longer offers best of 5', () => {
     const r = eventSchema.safeParse({
       discipline: 'HE',

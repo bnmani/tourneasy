@@ -346,7 +346,7 @@ export function EventForm({
           hint={t('prizePlacesHint')}
           state={state}
           defaultValue={values.prizePlaces}
-          options={(['3', '2'] as const).map((v) => ({ value: v, label: t(`prizePlaces_${v}`) }))}
+          options={(['2', '3'] as const).map((v) => ({ value: v, label: t(`prizePlaces_${v}`) }))}
         />
       </FormSection>
 
