@@ -82,6 +82,37 @@ export const en: Record<HelpGuideKey, HelpGuide> = {
         ],
       },
       {
+        id: 'formats',
+        title: 'Match formats',
+        blocks: [
+          {
+            p: 'Each event has its own match format. The tournament page shows which one it is.',
+          },
+          {
+            ul: [
+              '**Knockout**: lose once and you are out. Seeds are kept apart, and when the draw is not full the top seeds get a bye in the first round.',
+              '**Double knockout**: you are out after two losses. After a first loss you play on in the losers bracket, and the winners of both brackets meet in the final.',
+              '**Round robin**: everyone plays everyone, and the ranking decides.',
+              '**Groups + knockout**: first everyone plays everyone in a small group, then the best of each group play a knockout.',
+              '**Hybrid: round robin + knockout**: everyone plays a set number of matches against random opponents, all count towards one ranking, and the best go on to a knockout.',
+            ],
+          },
+          {
+            p: '**How the ranking works** (groups, round robin and hybrid):',
+          },
+          {
+            ul: [
+              'Most matches won comes first.',
+              'Two level: the match between them decides.',
+              'Three or more level: game difference, then point difference, then the match between them.',
+            ],
+          },
+          {
+            p: 'A match is **1 game** or **best of 3**. A game needs a two-point lead, up to a maximum score, for example 21 points with a maximum of 30. Some events score the later rounds differently, for example 1 game in the groups and best of 3 in the knockout.',
+          },
+        ],
+      },
+      {
         id: 'enter',
         title: 'Enter and pay',
         blocks: [
@@ -339,6 +370,50 @@ export const en: Record<HelpGuideKey, HelpGuide> = {
         ],
       },
       {
+        id: 'formats',
+        title: 'Match formats',
+        blocks: [
+          {
+            p: 'You pick the format per event under **Match format** when you add or edit the event.',
+          },
+          {
+            ul: [
+              '**Knockout**: lose once and you are out. Seeds are kept apart, and when the draw is not full the top seeds get a bye in the first round.',
+              '**Double knockout**: you are out after two losses. After a first loss you play on in the losers bracket, and the winners of both brackets meet in the final.',
+              '**Round robin**: everyone plays everyone, and the ranking decides.',
+              '**Groups + knockout**: first everyone plays everyone in a small group, then the best of each group play a knockout.',
+              '**Hybrid: round robin + knockout**: everyone plays a set number of matches against random opponents, all count towards one ranking, and the best go on to a knockout.',
+            ],
+          },
+          {
+            p: '**How the ranking works** (groups, round robin and hybrid):',
+          },
+          {
+            ul: [
+              'Most matches won comes first.',
+              'Two level: the match between them decides.',
+              'Three or more level: game difference, then point difference, then the match between them.',
+            ],
+          },
+          {
+            p: '**What you can set**',
+          },
+          {
+            ul: [
+              '**Groups + knockout**: players or pairs per group (3 to 8) and how many advance from each group (1 to 4). Group winners are seeded in the knockout.',
+              '**Hybrid**: the maximum matches per team (3, 5, 7 or 9; with some entry numbers a team plays one fewer) and how many teams advance to the knockout. In that knockout 1st meets the lowest qualifier, 2nd the next lowest, and so on.',
+              '**Number of games (best of)**, **Points per game** and **Maximum points**.',
+              '**Different scoring for**: the knockout stage, from the quarter-final, from the semi-final or the final only. Knockout and double knockout offer the last three; round robin has one scoring throughout. In a double knockout the losers bracket keeps the normal scoring.',
+              '**Rest between matches**: leave it empty to use the tournament’s rest. Hybrid events then rest at most 10 minutes.',
+              '**Prizes**: top 2 (the standard) or top 3.',
+            ],
+          },
+          {
+            note: '**Short of court time?** The **Court hours** page in the portal menu estimates how many hours to book for your formats.',
+          },
+        ],
+      },
+      {
         id: 'draws',
         title: 'Make the draws',
         blocks: [
@@ -351,7 +426,7 @@ export const en: Record<HelpGuideKey, HelpGuide> = {
             ],
           },
           {
-            p: 'Doubles entries without a partner are left out of the draw, and the page tells you how many. Formats include knockout, round robin, groups with a knockout, and Swiss rounds.',
+            p: 'Doubles entries without a partner are left out of the draw, and the page tells you how many. How each format works is explained under **Match formats**.',
           },
           {
             img: {

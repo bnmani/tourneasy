@@ -12,6 +12,7 @@ import {
 import {
   DISCIPLINES,
   DRAW_TYPES,
+  SELECTABLE_DRAW_TYPES,
   KNOCKOUT_SIZE_OPTIONS,
   MATCHES_PER_ENTRY_OPTIONS,
 } from '@tourneasy/shared/schemas';
@@ -501,7 +502,7 @@ export function CourtHoursEstimator() {
                 <Choice
                   label={te('drawType')}
                   value={c.drawType}
-                  options={DRAW_TYPES.map((d) => ({ value: d, label: tdt(d) }))}
+                  options={SELECTABLE_DRAW_TYPES.map((d) => ({ value: d, label: tdt(d) }))}
                   onChange={(v) => {
                     const drawType = v as Category['drawType'];
                     update(c.key, {

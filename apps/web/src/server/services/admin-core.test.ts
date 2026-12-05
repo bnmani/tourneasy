@@ -342,10 +342,14 @@ describe('events', () => {
       admin,
       t.id,
       e.id,
-      { discipline: 'GD', fee: '9', drawType: 'SWISS' },
+      { discipline: 'GD', fee: '9', drawType: 'ROUND_ROBIN' },
       meta,
     );
-    expect(updated).toMatchObject({ feeCents: 900, drawType: 'SWISS', groupSize: null });
+    expect(updated).toMatchObject({ feeCents: 900, drawType: 'ROUND_ROBIN', groupSize: null });
+    // Swiss is no longer offered.
+    await expect(
+      updateEvent(admin, t.id, e.id, { discipline: 'GD', fee: '9', drawType: 'SWISS' }, meta),
+    ).rejects.toMatchObject({ code: 'validation' });
     await deleteEvent(admin, t.id, e.id, meta);
     expect((await getTournament(admin, t.id)).events).toHaveLength(0);
   });

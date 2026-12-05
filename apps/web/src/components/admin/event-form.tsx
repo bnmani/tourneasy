@@ -173,7 +173,7 @@ export function EventForm({
       <FormSection title={t('drawType')}>
         <fieldset className="space-y-2">
           <legend className="sr-only">{t('drawType')}</legend>
-          {DRAW_TYPES.map((d) => (
+          {DRAW_TYPES.filter((d) => d !== 'SWISS' || values.drawType === 'SWISS').map((d) => (
             <label
               key={d}
               className="flex cursor-pointer items-start gap-3 rounded-md border p-3 has-[:checked]:border-primary has-[:checked]:bg-secondary"

@@ -82,6 +82,37 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         ],
       },
       {
+        id: 'formats',
+        title: 'Speelsystemen',
+        blocks: [
+          {
+            p: 'Elk onderdeel heeft een eigen speelsysteem. Op de toernooipagina zie je welk.',
+          },
+          {
+            ul: [
+              '**Knock-out**: wie verliest, ligt eruit. Geplaatste spelers worden uit elkaar gehouden, en is het schema niet vol, dan krijgen de hoogst geplaatsten een bye in de eerste ronde.',
+              '**Dubbele knock-out**: je ligt eruit na twee nederlagen. Na de eerste speel je verder in het verliezersschema, en de winnaars van beide schema’s treffen elkaar in de finale.',
+              '**Poule (round robin)**: iedereen speelt tegen iedereen en de ranglijst beslist.',
+              '**Poules + knock-out**: eerst speelt iedereen tegen iedereen in een kleine poule, daarna spelen de besten uit elke poule een knock-out.',
+              '**Hybride: round robin + knock-out**: iedereen speelt een vast aantal wedstrijden tegen willekeurige tegenstanders, alles telt voor één klassement, en de besten gaan door naar een knock-out.',
+            ],
+          },
+          {
+            p: '**Zo werkt de ranglijst** (poules, round robin en hybride):',
+          },
+          {
+            ul: [
+              'De meeste gewonnen wedstrijden staat bovenaan.',
+              'Twee gelijk: de onderlinge wedstrijd beslist.',
+              'Drie of meer gelijk: verschil in games, dan verschil in punten, dan de onderlinge wedstrijd.',
+            ],
+          },
+          {
+            p: 'Een wedstrijd is **1 game** of **best of 3**. Een game win je met twee punten verschil, tot een maximum, bijvoorbeeld 21 punten met een maximum van 30. Sommige onderdelen tellen de latere rondes anders, bijvoorbeeld 1 game in de poules en best of 3 in de knock-out.',
+          },
+        ],
+      },
+      {
         id: 'enter',
         title: 'Inschrijven en betalen',
         blocks: [
@@ -348,6 +379,50 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         ],
       },
       {
+        id: 'formats',
+        title: 'Speelsystemen',
+        blocks: [
+          {
+            p: 'Je kiest het systeem per onderdeel bij **Speelsysteem**, als je het onderdeel toevoegt of bewerkt.',
+          },
+          {
+            ul: [
+              '**Knock-out**: wie verliest, ligt eruit. Geplaatste spelers worden uit elkaar gehouden, en is het schema niet vol, dan krijgen de hoogst geplaatsten een bye in de eerste ronde.',
+              '**Dubbele knock-out**: je ligt eruit na twee nederlagen. Na de eerste speel je verder in het verliezersschema, en de winnaars van beide schema’s treffen elkaar in de finale.',
+              '**Poule (round robin)**: iedereen speelt tegen iedereen en de ranglijst beslist.',
+              '**Poules + knock-out**: eerst speelt iedereen tegen iedereen in een kleine poule, daarna spelen de besten uit elke poule een knock-out.',
+              '**Hybride: round robin + knock-out**: iedereen speelt een vast aantal wedstrijden tegen willekeurige tegenstanders, alles telt voor één klassement, en de besten gaan door naar een knock-out.',
+            ],
+          },
+          {
+            p: '**Zo werkt de ranglijst** (poules, round robin en hybride):',
+          },
+          {
+            ul: [
+              'De meeste gewonnen wedstrijden staat bovenaan.',
+              'Twee gelijk: de onderlinge wedstrijd beslist.',
+              'Drie of meer gelijk: verschil in games, dan verschil in punten, dan de onderlinge wedstrijd.',
+            ],
+          },
+          {
+            p: '**Wat je kunt instellen**',
+          },
+          {
+            ul: [
+              '**Poules + knock-out**: spelers of koppels per poule (3 tot 8) en hoeveel er per poule doorgaan (1 tot 4). Poulewinnaars zijn geplaatst in de knock-out.',
+              '**Hybride**: het maximale aantal wedstrijden per team (3, 5, 7 of 9; bij sommige aantallen inschrijvingen speelt een team er één minder) en hoeveel teams doorgaan naar de knock-out. Daarin speelt de nummer 1 tegen de laagst geplaatste die doorgaat, nummer 2 tegen de op één na laagste, enzovoort.',
+              '**Aantal games (best of)**, **Punten per game** en **Maximaal punten**.',
+              '**Andere telling voor**: de knock-outfase, vanaf de kwartfinale, vanaf de halve finale of alleen de finale. Knock-out en dubbele knock-out bieden de laatste drie; poule heeft overal dezelfde telling. Bij dubbele knock-out houdt het verliezersschema de gewone telling.',
+              '**Rust tussen wedstrijden**: laat leeg om de rust van het toernooi te gebruiken. Hybride onderdelen rusten dan hoogstens 10 minuten.',
+              '**Prijzen**: top 2 (standaard) of top 3.',
+            ],
+          },
+          {
+            note: '**Weinig baantijd?** De pagina **Baanuren** in het menu van de portal schat hoeveel uur je moet boeken voor jouw speelsystemen.',
+          },
+        ],
+      },
+      {
         id: 'draws',
         title: 'Schema’s maken',
         blocks: [
@@ -360,7 +435,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
             ],
           },
           {
-            p: 'Dubbelinschrijvingen zonder partner blijven buiten het schema; de pagina zegt hoeveel. Speelwijzen zijn onder meer knock-out, poule, poules met knock-out en Zwitsers systeem.',
+            p: 'Dubbelinschrijvingen zonder partner blijven buiten het schema; de pagina zegt hoeveel. Hoe elk systeem werkt, lees je onder **Speelsystemen**.',
           },
           {
             img: {
