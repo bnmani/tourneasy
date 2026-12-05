@@ -256,7 +256,7 @@ export function EventForm({
             state={state}
             required
             defaultValue={values.bestOf}
-            options={['1', '3', '5'].map((v) => ({ value: v, label: v }))}
+            options={['1', '3'].map((v) => ({ value: v, label: v }))}
           />
           <SelectField
             name="pointsToWin"
@@ -306,7 +306,7 @@ export function EventForm({
                 state={state}
                 required
                 defaultValue={values.koBestOf ?? '3'}
-                options={['1', '3', '5'].map((v) => ({ value: v, label: v }))}
+                options={['1', '3'].map((v) => ({ value: v, label: v }))}
               />
               <SelectField
                 name="koPointsToWin"

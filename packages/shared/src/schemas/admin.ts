@@ -342,7 +342,7 @@ export const eventSchema = z
     knockoutSize: optionalInt(4, 32),
     bestOf: z.coerce
       .number()
-      .refine((n) => [1, 3, 5].includes(n), 'invalid')
+      .refine((n) => [1, 3].includes(n), 'invalid')
       .default(3),
     pointsToWin: z.coerce
       .number()
@@ -355,7 +355,7 @@ export const eventSchema = z
       emptyToUndefined,
       z.coerce
         .number()
-        .refine((n) => [1, 3, 5].includes(n), 'invalid')
+        .refine((n) => [1, 3].includes(n), 'invalid')
         .optional(),
     ),
     koPointsToWin: z.preprocess(
