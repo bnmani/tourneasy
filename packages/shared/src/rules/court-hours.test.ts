@@ -41,7 +41,6 @@ const formats: [Partial<EstimateCategory>, number][] = [
   [{ drawType: 'DOUBLE_KNOCKOUT', entries: 6 }, 10],
   [{ drawType: 'DOUBLE_KNOCKOUT', entries: 13 }, 24],
   [{ drawType: 'ROUND_ROBIN', entries: 6 }, 15],
-  [{ drawType: 'SWISS' }, 24], // 4 rounds of 6
   [{ drawType: 'HYBRID_ROUND_ROBIN_KNOCKOUT' }, 25], // 18 + 7
 ];
 

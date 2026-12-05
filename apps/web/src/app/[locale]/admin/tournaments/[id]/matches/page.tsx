@@ -22,7 +22,6 @@ import {
   removeStageAction,
   quickWalkoverAction,
   retireAction,
-  swissRoundAction,
   walkoverAction,
 } from '@/server/actions/match-actions';
 import { requirePortal } from '@/server/auth/web';
@@ -143,38 +142,29 @@ export default async function DeskPage({ params, searchParams }: Props) {
 
       <AlertPanel alerts={alerts} locale={locale} />
 
-      {stages.some((s) => s.canKnockout || s.canNextSwissRound) && (
+      {stages.some((s) => s.canKnockout) && (
         <section className="space-y-2 rounded-lg border border-brand/40 bg-brand/10 p-4 text-sm">
           {stages
-            .filter((s) => s.canKnockout || s.canNextSwissRound)
+            .filter((s) => s.canKnockout)
             .map((s) => (
               <form
                 key={s.id}
-                action={(s.canKnockout ? knockoutStageAction : swissRoundAction).bind(
-                  null,
-                  locale,
-                  id,
-                  s.id,
-                )}
+                action={knockoutStageAction.bind(null, locale, id, s.id)}
                 className="flex flex-wrap items-center justify-between gap-2"
               >
-                <span>
-                  {s.canKnockout
-                    ? td('groupsDone', { event: s.label })
-                    : td('swissRoundDone', { event: s.label })}
-                </span>
+                <span>{td('groupsDone', { event: s.label })}</span>
                 <Button type="submit" size="sm">
-                  {s.canKnockout ? td('makeKnockout') : td('nextRound')}
+                  {td('makeKnockout')}
                 </Button>
               </form>
             ))}
         </section>
       )}
-      {stages.some((s) => s.canRemoveKnockout || s.canRemoveSwissRound) && (
+      {stages.some((s) => s.canRemoveKnockout) && (
         // A stage made before a result was corrected can go again while unplayed (D99).
         <section className="space-y-2 rounded-lg border p-4 text-sm">
           {stages
-            .filter((s) => s.canRemoveKnockout || s.canRemoveSwissRound)
+            .filter((s) => s.canRemoveKnockout)
             .map((s) => (
               <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted-foreground">
@@ -183,19 +173,10 @@ export default async function DeskPage({ params, searchParams }: Props) {
                 <QuickButton
                   size="sm"
                   variant="outline"
-                  action={removeStageAction.bind(
-                    null,
-                    s.id,
-                    s.canRemoveKnockout ? 'knockout' : 'swiss',
-                  )}
-                  confirm={td(
-                    s.canRemoveKnockout ? 'removeKnockoutConfirm' : 'removeRoundConfirm',
-                    {
-                      event: s.label,
-                    },
-                  )}
+                  action={removeStageAction.bind(null, s.id)}
+                  confirm={td('removeKnockoutConfirm', { event: s.label })}
                 >
-                  {td(s.canRemoveKnockout ? 'removeKnockout' : 'removeRound')}
+                  {td('removeKnockout')}
                 </QuickButton>
               </div>
             ))}

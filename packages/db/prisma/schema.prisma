@@ -92,13 +92,12 @@ enum Discipline {
   GD
 }
 
-/// Match format of an event (front-end brief: round robin, Swiss, knockout incl. double
+/// Match format of an event (front-end brief: round robin, knockout incl. double
 /// elimination, hybrid = groups followed by knockout).
 enum DrawType {
   KNOCKOUT
   DOUBLE_KNOCKOUT
   ROUND_ROBIN
-  SWISS
   GROUPS_KNOCKOUT
   /// Each entry plays `matchesPerEntry` random opponents in the event; the best
   /// `knockoutSize` of the overall ranking play a knock-out.

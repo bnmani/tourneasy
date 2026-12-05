@@ -350,18 +350,6 @@ export function hybridRounds<T extends { id: string }>(
   return rounds;
 }
 
-/** Swiss round 1: top half of the seed order against the bottom half (1 v n/2+1, …). */
-export function swissFirstRound<T>(ordered: readonly T[]): { pairs: [T, T][]; bye: T | null } {
-  const list = [...ordered];
-  const bye = list.length % 2 === 1 ? list.pop()! : null;
-  const half = list.length / 2;
-  return { pairs: list.slice(0, half).map((a, i) => [a, list[half + i]!]), bye };
-}
-
-/** Number of Swiss rounds: enough to separate a winner (⌈log2 n⌉), at least 3. */
-export const swissRoundCount = (entries: number) =>
-  Math.max(3, Math.ceil(Math.log2(Math.max(2, entries))));
-
 /** A knockout slot: a seed of the ranking, or the winner of a match of the round above. */
 export type KnockoutSlot = { seed: number } | { winnerOf: number };
 export type KnockoutMatch = { number: number; a: KnockoutSlot; b: KnockoutSlot };

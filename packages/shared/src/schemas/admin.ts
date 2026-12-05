@@ -56,13 +56,9 @@ export const DRAW_TYPES = [
   'KNOCKOUT',
   'DOUBLE_KNOCKOUT',
   'ROUND_ROBIN',
-  'SWISS',
   'GROUPS_KNOCKOUT',
   'HYBRID_ROUND_ROBIN_KNOCKOUT',
 ] as const;
-
-/** Formats offered for new events. Swiss is no longer offered; existing Swiss events keep working. */
-export const SELECTABLE_DRAW_TYPES = DRAW_TYPES.filter((d) => d !== 'SWISS');
 
 /** Hybrid round robin + knock-out: each entry plays this many random opponents (odd numbers). */
 export const MATCHES_PER_ENTRY_OPTIONS = [3, 5, 7, 9] as const;
@@ -407,7 +403,7 @@ export const eventSchema = z
     if (v.koScoringFrom) {
       const twoStage =
         v.drawType === 'GROUPS_KNOCKOUT' || v.drawType === 'HYBRID_ROUND_ROBIN_KNOCKOUT';
-      const hasKnockout = v.drawType !== 'ROUND_ROBIN' && v.drawType !== 'SWISS';
+      const hasKnockout = v.drawType !== 'ROUND_ROBIN';
       if (!hasKnockout || (v.koScoringFrom === 'KO' && !twoStage))
         ctx.addIssue({ code: 'custom', path: ['koScoringFrom'], message: 'invalid' });
       if ((v.koPointsCap ?? 30) < (v.koPointsToWin ?? 21))

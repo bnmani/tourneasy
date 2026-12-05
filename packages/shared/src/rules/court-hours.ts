@@ -12,7 +12,6 @@ import {
   nextPowerOfTwo,
   roundRobinRounds,
   seededRng,
-  swissRoundCount,
   type MatchPlan,
 } from './draws';
 import { defaultRestMinutes, proposeSchedule, slotMinutes, type ScheduleMatch } from './schedule';
@@ -221,27 +220,14 @@ function categoryMatches(c: EstimateCategory, index: number, t: EstimateSettings
     knockoutAfter(
       groupsOf(c, prefix, index + 1).flatMap((g) => roundRobin(roundRobinRounds(g), g.length)),
     );
-  } else if (c.drawType === 'HYBRID_ROUND_ROBIN_KNOCKOUT') {
+  } else {
+    // Hybrid: random opponents, then the knockout.
     const rounds = hybridRounds(
       candidates(c.entries, prefix),
       c.matchesPerEntry,
       seededRng(index + 1),
     );
     knockoutAfter(roundRobin(rounds, c.entries));
-  } else {
-    // Swiss: each round is paired from the results, so it waits for the whole round before.
-    let previous: string[] = [];
-    const half = Math.floor(c.entries / 2);
-    for (let round = 1; round <= swissRoundCount(c.entries); round++) {
-      previous = Array.from({ length: half }, (_, i) =>
-        add(
-          { stage: 'MAIN', type: c.drawType, size: c.entries, round, bracket: 'W' },
-          i + 1,
-          round === 1 ? [`${prefix}t${i}`, `${prefix}t${i + half}`] : [],
-          previous,
-        ),
-      );
-    }
   }
   return out;
 }

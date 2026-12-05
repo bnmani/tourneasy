@@ -6,12 +6,10 @@ import { generateDraw, getDrawSetup, publishDraws } from './draw-service';
 import {
   createKnockoutFromGroups,
   eventPodium,
-  nextSwissRound,
   playerHistory,
   recordResult,
   recordWalkover,
   removeKnockoutStage,
-  removeLastSwissRound,
   startMatch,
   unstartMatch,
   setCheckIn,
@@ -331,45 +329,6 @@ describe('results', () => {
     expect((await eventPodium(event.id))?.first).toBeTruthy();
   });
 
-  it('removes an unplayed Swiss round and pairs it again (D99)', async () => {
-    const actor = await admin();
-    const { event } = await setup('SWISS', 6);
-    await generateDraw(actor, event.id, meta, seededRng(4));
-    await publishDraws(actor, event.id, true, meta);
-    await expect(removeLastSwissRound(actor, event.id, meta)).rejects.toMatchObject({
-      code: 'statusTransition',
-    });
-    await playAll(actor, event.id);
-    await nextSwissRound(actor, event.id, meta);
-    expect(await stageStatus(event.id)).toMatchObject({ canRemoveSwissRound: true });
-    await removeLastSwissRound(actor, event.id, meta);
-    expect(await prisma.match.count({ where: { draw: { eventId: event.id }, round: 2 } })).toBe(0);
-    await nextSwissRound(actor, event.id, meta);
-    expect(await prisma.match.count({ where: { draw: { eventId: event.id }, round: 2 } })).toBe(3);
-  });
-
-  it('pairs Swiss rounds from the standings without rematches', async () => {
-    const actor = await admin();
-    const { event } = await setup('SWISS', 6);
-    await generateDraw(actor, event.id, meta, seededRng(4));
-    await publishDraws(actor, event.id, true, meta);
-    for (let round = 1; round <= 3; round++) {
-      await playAll(actor, event.id);
-      if (round < 3) await nextSwissRound(actor, event.id, meta);
-    }
-    await expect(nextSwissRound(actor, event.id, meta)).rejects.toMatchObject({
-      code: 'stageExists',
-    });
-    // Round 3 is played: it can't be removed (D99).
-    await expect(removeLastSwissRound(actor, event.id, meta)).rejects.toMatchObject({
-      code: 'drawStarted',
-    });
-    const matches = await prisma.match.findMany({ where: { draw: { eventId: event.id } } });
-    const pairs = matches.map((m) => [m.entryAId, m.entryBId].sort().join('|'));
-    expect(new Set(pairs).size).toBe(pairs.length);
-    expect((await eventPodium(event.id))?.first).toBeTruthy();
-  });
-
   it('checks players in at the desk', async () => {
     const actor = await admin();
     const { players } = await setup('KNOCKOUT', 2);
@@ -443,7 +402,6 @@ describe('round names (schedule and desk)', () => {
     expect(roundLabel(row({ type: 'HYBRID_ROUND_ROBIN_KNOCKOUT' }), 'nl')).toBe(
       'Voorronde · ronde 1',
     );
-    expect(roundLabel(row({ type: 'SWISS' }, { round: 3 }), 'en')).toBe('Swiss system · round 3');
   });
 });
 

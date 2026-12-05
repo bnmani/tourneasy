@@ -173,7 +173,7 @@ export function EventForm({
       <FormSection title={t('drawType')}>
         <fieldset className="space-y-2">
           <legend className="sr-only">{t('drawType')}</legend>
-          {DRAW_TYPES.filter((d) => d !== 'SWISS' || values.drawType === 'SWISS').map((d) => (
+          {DRAW_TYPES.map((d) => (
             <label
               key={d}
               className="flex cursor-pointer items-start gap-3 rounded-md border p-3 has-[:checked]:border-primary has-[:checked]:bg-secondary"
@@ -293,7 +293,7 @@ export function EventForm({
             placeholder={t('koScoringNone')}
             options={(drawType === 'GROUPS_KNOCKOUT' || drawType === 'HYBRID_ROUND_ROBIN_KNOCKOUT'
               ? (['KO', 'QF', 'SF', 'F'] as const)
-              : drawType === 'ROUND_ROBIN' || drawType === 'SWISS'
+              : drawType === 'ROUND_ROBIN'
                 ? ([] as const)
                 : (['QF', 'SF', 'F'] as const)
             ).map((v) => ({ value: v, label: t(`koFrom_${v}`) }))}

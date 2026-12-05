@@ -12,7 +12,6 @@ import {
 import {
   DISCIPLINES,
   DRAW_TYPES,
-  SELECTABLE_DRAW_TYPES,
   KNOCKOUT_SIZE_OPTIONS,
   MATCHES_PER_ENTRY_OPTIONS,
 } from '@tourneasy/shared/schemas';
@@ -100,7 +99,7 @@ const toRules = (c: Category): EstimateCategory => ({
 function scoringChoices(drawType: string): readonly Category['koScoringFrom'][] {
   if (drawType === 'GROUPS_KNOCKOUT' || drawType === 'HYBRID_ROUND_ROBIN_KNOCKOUT')
     return KO_SCORING_FROM;
-  if (drawType === 'ROUND_ROBIN' || drawType === 'SWISS') return [];
+  if (drawType === 'ROUND_ROBIN') return [];
   return ['QF', 'SF', 'F'];
 }
 
@@ -502,7 +501,7 @@ export function CourtHoursEstimator() {
                 <Choice
                   label={te('drawType')}
                   value={c.drawType}
-                  options={SELECTABLE_DRAW_TYPES.map((d) => ({ value: d, label: tdt(d) }))}
+                  options={DRAW_TYPES.map((d) => ({ value: d, label: tdt(d) }))}
                   onChange={(v) => {
                     const drawType = v as Category['drawType'];
                     update(c.key, {

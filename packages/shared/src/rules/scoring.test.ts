@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkMatchScore, gameWinner, rulesForMatch, standings, swissPairing } from './scoring';
+import { checkMatchScore, gameWinner, rulesForMatch, standings } from './scoring';
 
 const bwf = { bestOf: 3, pointsToWin: 21, pointsCap: 30 };
 
@@ -154,19 +154,6 @@ describe('standings', () => {
       pointsAgainst: 0,
     });
     expect(second).toMatchObject({ id: 'b', lost: 1, gamesAgainst: 2, pointsAgainst: 42 });
-  });
-});
-
-describe('Swiss pairing', () => {
-  it('avoids rematches and gives the bye to someone who had none', () => {
-    const met = new Set(['a|b', 'c|d']);
-    const played = (x: string, y: string) => met.has([x, y].sort().join('|'));
-    const { pairs, bye } = swissPairing(['a', 'b', 'c', 'd', 'e'], played, new Set(['e']));
-    expect(bye).toBe('d');
-    expect(pairs).toEqual([
-      ['a', 'c'],
-      ['b', 'e'],
-    ]);
   });
 });
 

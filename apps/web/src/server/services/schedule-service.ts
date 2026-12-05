@@ -713,7 +713,7 @@ async function notifySchedule(
 /**
  * Where a match sits, for the schedule and the desk: the knockout round by name (final,
  * semi-final, quarter-final, last 16/32…), or the stage and round before it (group, round
- * robin, preliminary rounds, Swiss).
+ * robin, preliminary rounds).
  */
 export function roundLabel(m: MatchRow, locale: 'nl' | 'en') {
   const d = messages[locale].Draws as Record<string, string>;
@@ -731,11 +731,7 @@ export function roundLabel(m: MatchRow, locale: 'nl' | 'en') {
   const round = fill('round', { round: m.round }).toLowerCase();
   if (m.draw.name) return `${fill('group', { name: m.draw.name })} · ${round}`;
   const stage =
-    m.draw.type === 'SWISS'
-      ? fill('swiss')
-      : m.draw.type === 'HYBRID_ROUND_ROBIN_KNOCKOUT'
-        ? fill('hybrid')
-        : fill('roundRobinShort');
+    m.draw.type === 'HYBRID_ROUND_ROBIN_KNOCKOUT' ? fill('hybrid') : fill('roundRobinShort');
   return `${stage} · ${round}`;
 }
 

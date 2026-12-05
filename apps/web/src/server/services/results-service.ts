@@ -1,9 +1,9 @@
 /**
  * Results (Phase 6c, D57). Admins and the tournament's organisers enter scores at the desk.
  * A result moves the winner on (and in a double knockout the loser into the losers bracket);
- * a correction is allowed while the next match hasn't started. Groups, hybrid rankings and
- * Swiss rounds lead to the next stage once their matches are done. Desk check-in marks who
- * is present; a no-show is recorded as a walkover.
+ * a correction is allowed while the next match hasn't started. Groups and hybrid rankings lead
+ * to the next stage once their matches are done. Desk check-in marks who is present; a no-show
+ * is recorded as a walkover.
  */
 import { prisma, type Prisma } from '@tourneasy/db';
 import {
@@ -14,8 +14,6 @@ import {
   placeKnockout,
   knockoutPlan,
   standings,
-  swissPairing,
-  swissRoundCount,
   type DrawCandidate,
   type Game,
   type ResultForStandings,
@@ -444,7 +442,7 @@ const standingSelect = {
 } satisfies Prisma.DrawSelect;
 type StandingDraw = Prisma.DrawGetPayload<{ select: typeof standingSelect }>;
 
-/** Standings of an all-play-all draw (group, round robin, hybrid or Swiss) by draw entry. */
+/** Standings of an all-play-all draw (group, round robin or hybrid) by draw entry. */
 export function drawStandings(draw: StandingDraw, bestOf = 3): Standing[] {
   const real = draw.entries.filter((e) => e.registrationId).map((e) => e.id);
   const results: ResultForStandings[] = draw.matches
@@ -456,25 +454,7 @@ export function drawStandings(draw: StandingDraw, bestOf = 3): Standing[] {
       games: m.sets.map((s) => [s.scoreA, s.scoreB] as Game),
       walkover: m.status === 'WALKOVER',
     }));
-  // Swiss byes count as a win.
-  const byes = draw.matches.filter((m) => m.status === 'BYE' && m.winnerEntryId);
-  const rows = standings(real, results, { bestOf, pointsToWin: 21 });
-  for (const b of byes) {
-    const row = rows.find((r) => r.id === b.winnerEntryId);
-    if (row) row.won += 1;
-  }
-  // After adding bye wins, re-sort by wins + tiebreakers (game diff, point diff)
-  // to maintain proper tie-breaking order (D139).
-  if (byes.length) {
-    return rows.sort((x, y) => {
-      const byWins = y.won - x.won;
-      if (byWins !== 0) return byWins;
-      const byGames = y.gamesFor - y.gamesAgainst - (x.gamesFor - x.gamesAgainst);
-      if (byGames !== 0) return byGames;
-      return y.pointsFor - y.pointsAgainst - (x.pointsFor - x.pointsAgainst);
-    });
-  }
-  return rows;
+  return standings(real, results, { bestOf, pointsToWin: 21 });
 }
 
 async function eventForStage(actor: Actor, eventId: string) {
@@ -640,72 +620,6 @@ export async function createKnockoutFromGroups(actor: Actor, eventId: string, me
   );
 }
 
-/** Swiss: pairs the next round from the standings once the current round is done. */
-export async function nextSwissRound(actor: Actor, eventId: string, meta: RequestMeta) {
-  const event = await eventForStage(actor, eventId);
-  if (event.drawType !== 'SWISS') throw new AppError('statusTransition');
-  const draw = await prisma.draw.findFirst({
-    where: { eventId, status: { not: 'DRAFT' } },
-    select: standingSelect,
-  });
-  if (!draw) throw new AppError('notFound');
-  if (draw.matches.some((m) => !DONE.includes(m.status as never)))
-    throw new AppError('stageNotFinished');
-  const real = draw.entries.filter((e) => e.registrationId);
-  const round = Math.max(0, ...draw.matches.map((m) => m.round));
-  if (round >= swissRoundCount(real.length)) throw new AppError('stageExists');
-  const order = drawStandings(draw, event.bestOf).map((r) => r.id);
-  const met = new Set(
-    draw.matches
-      .filter((m) => m.entryAId && m.entryBId)
-      .map((m) => [m.entryAId, m.entryBId].sort().join('|')),
-  );
-  const hadBye = new Set(
-    draw.matches.filter((m) => m.status === 'BYE').map((m) => m.winnerEntryId!),
-  );
-  const { pairs, bye } = swissPairing(order, (a, b) => met.has([a, b].sort().join('|')), hadBye);
-  await prisma.$transaction(async (tx) => {
-    let number = Math.max(
-      0,
-      ...(
-        await tx.match.findMany({ where: { drawId: draw.id }, select: { matchNumber: true } })
-      ).map((m) => m.matchNumber),
-    );
-    for (const [a, b] of pairs) {
-      number += 1;
-      await tx.match.create({
-        data: { drawId: draw.id, matchNumber: number, round: round + 1, entryAId: a, entryBId: b },
-      });
-    }
-    if (bye) {
-      const byeEntry =
-        draw.entries.find((e) => !e.registrationId) ??
-        (await tx.drawEntry.create({
-          data: { drawId: draw.id, position: draw.entries.length + 1, registrationId: null },
-        }));
-      number += 1;
-      await tx.match.create({
-        data: {
-          drawId: draw.id,
-          matchNumber: number,
-          round: round + 1,
-          entryAId: bye,
-          entryBId: byeEntry.id,
-        },
-      });
-      await resolveByes(tx, draw.id);
-    }
-    await writeAudit(tx, {
-      actorId: actor.userId,
-      action: 'draw.swissRound',
-      entityType: 'TournamentEvent',
-      entityId: eventId,
-      after: { round: round + 1 },
-      meta,
-    });
-  });
-}
-
 /** Match states that mean something was played or is being played (a stage can't go then). */
 const PLAYED = ['COMPLETED', 'WALKOVER', 'RETIRED', 'IN_PROGRESS'] as const;
 
@@ -735,34 +649,6 @@ export async function removeKnockoutStage(actor: Actor, eventId: string, meta: R
   });
 }
 
-/** Removes the latest Swiss round (D99) while none of its matches is played or on court. */
-export async function removeLastSwissRound(actor: Actor, eventId: string, meta: RequestMeta) {
-  const event = await eventForStage(actor, eventId);
-  if (event.drawType !== 'SWISS') throw new AppError('statusTransition');
-  const draw = await prisma.draw.findFirst({
-    where: { eventId, status: { not: 'DRAFT' } },
-    select: { id: true, matches: { select: { id: true, round: true, status: true } } },
-  });
-  if (!draw) throw new AppError('notFound');
-  const round = Math.max(0, ...draw.matches.map((m) => m.round));
-  // Round 1 is the draw itself: that goes through the draw page.
-  if (round <= 1) throw new AppError('statusTransition');
-  const last = draw.matches.filter((m) => m.round === round);
-  if (last.some((m) => PLAYED.includes(m.status as never))) throw new AppError('drawStarted');
-  await prisma.$transaction(async (tx) => {
-    await assertNoUmpireEvents(tx, { id: { in: last.map((m) => m.id) } });
-    await tx.match.deleteMany({ where: { id: { in: last.map((m) => m.id) } } });
-    await writeAudit(tx, {
-      actorId: actor.userId,
-      action: 'draw.swissRoundRemoved',
-      entityType: 'TournamentEvent',
-      entityId: eventId,
-      after: { round },
-      meta,
-    });
-  });
-}
-
 /** What the organiser can do next per event (for the desk page). */
 export async function stageStatus(eventId: string) {
   const event = await prisma.tournamentEvent.findUniqueOrThrow({
@@ -773,8 +659,7 @@ export async function stageStatus(eventId: string) {
     where: { eventId, status: { not: 'DRAFT' } },
     select: {
       stage: true,
-      matches: { select: { status: true, round: true } },
-      entries: { select: { registrationId: true } },
+      matches: { select: { status: true } },
     },
   });
   const groupsDone =
@@ -787,24 +672,11 @@ export async function stageStatus(eventId: string) {
     (event.drawType === 'GROUPS_KNOCKOUT' || event.drawType === 'HYBRID_ROUND_ROBIN_KNOCKOUT') &&
     groupsDone &&
     !hasKnockout;
-  const swiss = event.drawType === 'SWISS' ? draws[0] : undefined;
-  const canNextSwissRound =
-    !!swiss &&
-    groupsDone &&
-    Math.max(0, ...swiss.matches.map((m) => m.round)) <
-      swissRoundCount(swiss.entries.filter((e) => e.registrationId).length);
   const knockout = draws.filter((d) => d.stage === 'KNOCKOUT');
   const canRemoveKnockout =
     knockout.length > 0 &&
     knockout.every((d) => d.matches.every((m) => !PLAYED.includes(m.status as never)));
-  const lastRound = swiss ? Math.max(0, ...swiss.matches.map((m) => m.round)) : 0;
-  const canRemoveSwissRound =
-    !!swiss &&
-    lastRound > 1 &&
-    swiss.matches
-      .filter((m) => m.round === lastRound)
-      .every((m) => !PLAYED.includes(m.status as never));
-  return { canKnockout, canNextSwissRound, canRemoveKnockout, canRemoveSwissRound };
+  return { canKnockout, canRemoveKnockout };
 }
 
 // ── Results for display ────────────────────────────────────────────────────────────
@@ -890,15 +762,9 @@ export async function eventPodium(eventId: string) {
             .map((m) => name(m.winnerEntryId === m.entryAId ? m.entryB : m.entryA));
     return { first, second, third: thirds(third) };
   }
-  if (draws.length === 1 && (event.drawType === 'ROUND_ROBIN' || event.drawType === 'SWISS')) {
+  if (draws.length === 1 && event.drawType === 'ROUND_ROBIN') {
     const d = draws[0]!;
     if (d.matches.some((m) => !DONE.includes(m.status as never))) return null;
-    if (
-      event.drawType === 'SWISS' &&
-      Math.max(0, ...d.matches.map((m) => m.round)) <
-        swissRoundCount(d.entries.filter((e) => e.registrationId).length)
-    )
-      return null;
     const rows = drawStandings(d, event.bestOf);
     const at = (i: number) => name(d.entries.find((e) => e.id === rows[i]?.id));
     return { first: at(0), second: at(1), third: thirds([at(2)]) };

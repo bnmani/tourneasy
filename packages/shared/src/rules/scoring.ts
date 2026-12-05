@@ -1,5 +1,5 @@
 /**
- * Results (Phase 6c, D57): badminton game scores, standings with tie-breaks, Swiss pairing.
+ * Results (Phase 6c, D57): badminton game scores, standings with tie-breaks.
  *
  * A game is won by the first side to `pointsToWin` with a two-point lead; at deuce play goes
  * on until a two-point lead or the cap (21 → 30): 21-19, 24-22, 30-29 and 30-28 are valid,
@@ -154,43 +154,6 @@ export function standings(
     );
   }
   return out;
-}
-
-/**
- * Next Swiss round: entries in standings order are paired top-down with the highest one they
- * haven't met; with an odd number the lowest entry without an earlier bye rests.
- */
-export function swissPairing(
-  order: string[],
-  played: (a: string, b: string) => boolean,
-  hadBye: Set<string>,
-): { pairs: [string, string][]; bye: string | null } {
-  const list = [...order];
-  let bye: string | null = null;
-  if (list.length % 2 === 1) {
-    const candidate = [...list].reverse().find((id) => !hadBye.has(id)) ?? list[list.length - 1]!;
-    bye = candidate;
-    list.splice(list.indexOf(candidate), 1);
-  }
-  // Backtracking keeps it rematch-free whenever that is possible.
-  const solve = (rest: string[]): [string, string][] | null => {
-    if (rest.length === 0) return [];
-    const [first, ...others] = rest;
-    for (const opp of others) {
-      if (played(first!, opp)) continue;
-      const tail = solve(others.filter((o) => o !== opp));
-      if (tail) return [[first!, opp], ...tail];
-    }
-    return null;
-  };
-  const pairs =
-    solve(list) ??
-    // Everyone has met: fall back to plain top-down pairs.
-    list.reduce<[string, string][]>(
-      (acc, id, i) => (i % 2 === 0 ? [...acc, [id, list[i + 1]!]] : acc),
-      [],
-    );
-  return { pairs, bye };
 }
 
 export const KO_SCORING_FROM = ['KO', 'QF', 'SF', 'F'] as const;

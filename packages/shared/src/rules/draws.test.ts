@@ -11,7 +11,6 @@ import {
   roundRobinRounds,
   seededRng,
   suggestSeedOrder,
-  swissFirstRound,
   type DrawCandidate,
 } from './draws';
 
@@ -131,16 +130,6 @@ describe('match plans', () => {
       expect(Math.min(...played)).toBeGreaterThanOrEqual(n % 2 === 0 ? 3 : 2);
       expect(Math.max(...played)).toBe(3);
     }
-  });
-
-  it('pairs Swiss round one top half against bottom half', () => {
-    expect(swissFirstRound([1, 2, 3, 4, 5])).toEqual({
-      pairs: [
-        [1, 3],
-        [2, 4],
-      ],
-      bye: 5,
-    });
   });
 });
 

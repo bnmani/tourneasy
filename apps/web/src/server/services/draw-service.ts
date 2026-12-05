@@ -2,7 +2,7 @@
  * Draws (Phase 6a, D55). Per event the organiser sets seeds (the system suggests them by
  * level), generates a draft draw in the event's format, can swap entries, and publishes it.
  * Byes are stored as DrawEntry rows without a registration and resolve automatically.
- * Knockout stages after groups / hybrid rankings and later Swiss rounds follow results (6c).
+ * Knockout stages after groups / hybrid rankings and follow results (6c).
  */
 import { prisma, type Discipline, type DrawType, type Prisma } from '@tourneasy/db';
 import {
@@ -16,7 +16,6 @@ import {
   roundRobinRounds,
   shuffle,
   suggestSeedOrder,
-  swissFirstRound,
   type DrawCandidate,
   type MatchPlan,
   type Rng,
@@ -496,7 +495,8 @@ export async function generateDraw(
         for (const [i, group] of groups.entries()) {
           await createRoundRobin(tx, eventId, type, 'GROUP', i + 1, group, seedOf);
         }
-      } else if (type === 'HYBRID_ROUND_ROBIN_KNOCKOUT') {
+      } else {
+        // Hybrid: random opponents; the knockout follows the ranking.
         const draw = await tx.draw.create({
           data: { eventId, type, stage: 'GROUP', size: entries.length },
         });
@@ -530,56 +530,6 @@ export async function generateDraw(
               },
             });
           }
-        }
-      } else {
-        // SWISS: round 1 now (seed order, rest by level); later rounds follow results (6c).
-        const order = [
-          ...seeded,
-          ...suggestSeedOrder(candidates.filter((c) => !seeded.includes(c.id))),
-        ];
-        const draw = await tx.draw.create({
-          data: { eventId, type, stage: 'MAIN', size: order.length },
-        });
-        const entryOf = new Map<string, string>();
-        for (const [i, id] of order.entries()) {
-          const row = await tx.drawEntry.create({
-            data: {
-              drawId: draw.id,
-              position: i + 1,
-              registrationId: id,
-              seed: seedOf.get(id) ?? null,
-            },
-          });
-          entryOf.set(id, row.id);
-        }
-        const { pairs, bye } = swissFirstRound(order);
-        let number = 0;
-        for (const [a, b] of pairs) {
-          number += 1;
-          await tx.match.create({
-            data: {
-              drawId: draw.id,
-              matchNumber: number,
-              round: 1,
-              entryAId: entryOf.get(a)!,
-              entryBId: entryOf.get(b)!,
-            },
-          });
-        }
-        if (bye) {
-          const byeEntry = await tx.drawEntry.create({
-            data: { drawId: draw.id, position: order.length + 1, registrationId: null },
-          });
-          await tx.match.create({
-            data: {
-              drawId: draw.id,
-              matchNumber: number + 1,
-              round: 1,
-              entryAId: entryOf.get(bye)!,
-              entryBId: byeEntry.id,
-            },
-          });
-          await resolveByes(tx, draw.id);
         }
       }
       await writeAudit(tx, {
@@ -686,7 +636,7 @@ async function rebuildMatches(tx: Tx, drawId: string) {
       }
     }
   }
-  // Hybrid and Swiss pair entries, not positions: a swap only exchanges who plays those matches.
+  // Hybrid pairs entries, not positions: a swap only exchanges who plays those matches.
 }
 
 export async function publishDraws(

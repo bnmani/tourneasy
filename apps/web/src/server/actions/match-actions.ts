@@ -7,12 +7,10 @@ import { currentRequestMeta, getActor } from '../auth/web';
 import { AppError, isAppError } from '../lib/errors';
 import {
   createKnockoutFromGroups,
-  nextSwissRound,
   recordResult,
   recordRetirement,
   recordWalkover,
   removeKnockoutStage,
-  removeLastSwissRound,
   setCheckIn,
   startMatch,
   lockAllPlayed,
@@ -229,12 +227,6 @@ export async function knockoutStageAction(
   );
 }
 
-export async function swissRoundAction(locale: AppLocale, tournamentId: string, eventId: string) {
-  await act(deskPage(locale, tournamentId), 'stageCreated', async () =>
-    nextSwissRound(await actorOrThrow(), eventId, await currentRequestMeta()),
-  );
-}
-
 // ── Instant desk buttons (D74): no redirect, the page refreshes its data itself ──────
 
 export type QuickResult = { ok: true } | { ok: false; error: string };
@@ -372,14 +364,10 @@ export async function quickUnlockMatchAction(matchId: string) {
   return quick(async () => unlockMatch(await actorOrThrow(), matchId, await currentRequestMeta()));
 }
 
-/** Removes a knockout stage or the latest Swiss round that has no results yet (D99). */
-export async function removeStageAction(eventId: string, kind: 'knockout' | 'swiss') {
+/** Removes a knockout stage that has no results yet (D99). */
+export async function removeStageAction(eventId: string) {
   return quick(async () =>
-    (kind === 'knockout' ? removeKnockoutStage : removeLastSwissRound)(
-      await actorOrThrow(),
-      eventId,
-      await currentRequestMeta(),
-    ),
+    removeKnockoutStage(await actorOrThrow(), eventId, await currentRequestMeta()),
   );
 }
 

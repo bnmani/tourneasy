@@ -2,7 +2,7 @@
 import { Prisma, prisma, type Discipline, type DrawType } from '@tourneasy/db';
 import { eventSchema } from '@tourneasy/shared';
 import { writeAudit } from '../lib/audit';
-import { AppError, validationError } from '../lib/errors';
+import { AppError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
 import { localized } from '../lib/slug';
 import { parseInput } from '../lib/validation';
@@ -35,11 +35,6 @@ function toData(input: ReturnType<typeof eventSchema.parse>) {
     koPointsCap: input.koScoringFrom ? (input.koPointsCap ?? 30) : null,
     isOpen: input.isOpen,
   };
-}
-
-/** Swiss is no longer offered: only an event that already is Swiss may stay one. */
-function assertOffered(drawType: DrawType, before?: DrawType) {
-  if (drawType === 'SWISS' && before !== 'SWISS') throw validationError({ drawType: 'invalid' });
 }
 
 /** Same discipline + age category + level can exist only once per tournament (NULLs included). */
@@ -78,7 +73,6 @@ export async function createEvent(
 ) {
   await assertCanManageTournament(actor, tournamentId);
   const data = toData(parseInput(eventSchema, input));
-  assertOffered(data.drawType);
   await assertUnique(tournamentId, data);
   const last = await prisma.tournamentEvent.aggregate({
     where: { tournamentId },
@@ -112,7 +106,6 @@ export async function updateEvent(
 ) {
   const before = await getEvent(actor, tournamentId, eventId);
   const data = toData(parseInput(eventSchema, input));
-  assertOffered(data.drawType, before.drawType);
   await assertUnique(tournamentId, data, eventId);
   const entries = await prisma.registration.count({
     where: { eventId, status: { in: ['PENDING', 'CONFIRMED', 'WAITLISTED'] } },

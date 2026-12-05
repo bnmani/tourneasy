@@ -262,11 +262,9 @@ export async function DrawView({
             <h3 className="font-heading text-lg font-semibold">
               {draw.name
                 ? t('group', { name: draw.name })
-                : type === 'SWISS'
-                  ? t('swiss')
-                  : type === 'HYBRID_ROUND_ROBIN_KNOCKOUT'
-                    ? t('hybrid')
-                    : t('roundRobin')}
+                : type === 'HYBRID_ROUND_ROBIN_KNOCKOUT'
+                  ? t('hybrid')
+                  : t('roundRobin')}
             </h3>
             <StandingsTable draw={draw} entries={entries} />
             <RoundList draw={draw} entries={entries} />
@@ -279,7 +277,6 @@ export async function DrawView({
       {type === 'HYBRID_ROUND_ROBIN_KNOCKOUT' && !hasKnockoutStage && (
         <p className="text-sm text-muted-foreground">{t('knockoutFollowsRanking')}</p>
       )}
-      {type === 'SWISS' && <p className="text-sm text-muted-foreground">{t('swissNextRounds')}</p>}
     </div>
   );
 }
