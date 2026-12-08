@@ -68,7 +68,7 @@ export function Field({ name, label, state, hint, required, children }: FieldPro
     .join(' ');
   return (
     <div className="space-y-1.5">
-      <div className="relative flex items-center gap-1">
+      <div data-label-row className="relative flex items-center gap-1">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
           {required ? (

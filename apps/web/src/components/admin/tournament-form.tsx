@@ -341,7 +341,8 @@ export function TournamentForm({
       </FormSection>
 
       <FormSection title={t('sectionCapacity')}>
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* One label may wrap or carry an info icon: equal label rows keep the boxes level. */}
+        <div className="grid gap-4 sm:grid-cols-3 sm:[&_[data-label-row]]:min-h-10 sm:[&_[data-label-row]]:items-end">
           <TextField
             name="maxParticipants"
             type="number"

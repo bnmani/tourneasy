@@ -1,5 +1,12 @@
 @import 'tailwindcss';
 
+/* `dark:` follows the site theme, not the device's dark mode: these themes are the dark ones. */
+@custom-variant dark (&:where(
+  [data-theme='night'], [data-theme='night'] *,
+  [data-theme='sporty'], [data-theme='sporty'] *,
+  [data-theme='dark'], [data-theme='dark'] *
+));
+
 /*
  * Design tokens (shadcn/ui convention) for the site themes (DECISIONS.md D42). The admin
  * picks the active theme; the root layout sets it as <html data-theme="…">. Every text/background
