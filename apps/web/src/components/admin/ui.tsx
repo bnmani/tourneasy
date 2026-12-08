@@ -34,6 +34,8 @@ const SUCCESS = new Set([
   'invited',
   'saved',
   'logoSaved',
+  'sponsorAdded',
+  'sponsorRemoved',
   'logoRemoved',
   'created',
   'archived',

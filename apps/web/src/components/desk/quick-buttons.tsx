@@ -109,13 +109,10 @@ export function CheckInToggle({
   );
   const content = (
     <>
-      <span
-        className={cn(
-          'line-clamp-2 min-h-[2.5rem] leading-tight font-semibold break-words',
-          nameSize,
-        )}
-      >
-        {name}
+      <span className="block min-h-[2.5rem]">
+        <span className={cn('line-clamp-2 leading-tight font-semibold break-words', nameSize)}>
+          {name}
+        </span>
       </span>
       {busy ? (
         <span className="truncate text-xs font-semibold text-orange-800 dark:text-orange-300">

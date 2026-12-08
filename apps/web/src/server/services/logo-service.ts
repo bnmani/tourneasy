@@ -43,6 +43,16 @@ export function imageInfo(
   return null;
 }
 
+/** An uploaded PNG or JPEG within the size limits, ready to store; throws otherwise. */
+export function checkedImage(bytes: Uint8Array) {
+  if (bytes.length === 0) throw new AppError('logoInvalid');
+  if (bytes.length > LOGO_MAX_BYTES) throw new AppError('logoTooLarge');
+  const info = imageInfo(bytes);
+  if (!info || info.width < 1 || info.height < 1 || info.width > 5000 || info.height > 5000)
+    throw new AppError('logoInvalid');
+  return { ...info, data: Buffer.from(bytes) };
+}
+
 /** Saves (or replaces) the tournament's logo. */
 export async function setTournamentLogo(
   actor: Actor,
@@ -51,12 +61,7 @@ export async function setTournamentLogo(
   meta: RequestMeta,
 ) {
   await assertCanManageTournament(actor, tournamentId);
-  if (file.bytes.length === 0) throw new AppError('logoInvalid');
-  if (file.bytes.length > LOGO_MAX_BYTES) throw new AppError('logoTooLarge');
-  const info = imageInfo(file.bytes);
-  if (!info || info.width < 1 || info.height < 1 || info.width > 5000 || info.height > 5000)
-    throw new AppError('logoInvalid');
-  const data = { ...info, data: Buffer.from(file.bytes) };
+  const data = checkedImage(file.bytes);
   await prisma.$transaction(async (tx) => {
     await tx.tournamentLogo.upsert({
       where: { tournamentId },
@@ -68,7 +73,12 @@ export async function setTournamentLogo(
       action: 'tournament.logo.set',
       entityType: 'Tournament',
       entityId: tournamentId,
-      after: { ...info, bytes: file.bytes.length },
+      after: {
+        mimeType: data.mimeType,
+        width: data.width,
+        height: data.height,
+        bytes: file.bytes.length,
+      },
       meta,
     });
   });

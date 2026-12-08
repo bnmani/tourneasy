@@ -776,6 +776,7 @@ model Tournament {
   courtSlots       CourtSlot[]
   umpires          Umpire[]
   logo             TournamentLogo?
+  sponsors         TournamentSponsor[]
   packagePurchase  PackagePurchase?      @relation("TournamentPackage", fields: [packagePurchaseId], references: [id], onDelete: SetNull)
   purchases        PackagePurchase[]     @relation("PurchaseFor")
   discountCodes    EntryDiscountCode[]
@@ -851,6 +852,24 @@ model TournamentLogo {
   height       Int
   updatedAt    DateTime   @updatedAt
   tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+}
+
+/// A tournament's sponsors (D146): name, logo and an optional website, shown on its page in
+/// `position` order. Logos are small PNG/JPEG files kept in the database, like TournamentLogo.
+model TournamentSponsor {
+  id           String     @id @default(uuid()) @db.Uuid
+  tournamentId String     @db.Uuid
+  name         String
+  url          String?
+  mimeType     String
+  data         Bytes
+  width        Int
+  height       Int
+  position     Int
+  createdAt    DateTime   @default(now())
+  tournament   Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+
+  @@index([tournamentId, position])
 }
 
 /// Email text edited in the admin portal (D69): replaces the default text of one key under

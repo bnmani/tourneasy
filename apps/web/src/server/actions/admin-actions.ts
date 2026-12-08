@@ -14,6 +14,7 @@ import type { RequestMeta } from '../lib/request-meta';
 import { setClubArchived, createClub, updateClub } from '../services/club-service';
 import { createEvent, deleteEvent, updateEvent } from '../services/event-service';
 import { LOGO_MAX_BYTES, removeTournamentLogo, setTournamentLogo } from '../services/logo-service';
+import { addSponsor, moveSponsor, removeSponsor } from '../services/sponsor-service';
 import { importTournamentEntries, type EntryImportResult } from '../services/entry-import-service';
 import {
   createPlayer,
@@ -413,6 +414,56 @@ export async function removeTournamentLogoAction(locale: AppLocale, tournamentId
     `/${locale}/admin/tournaments/${tournamentId}/settings`,
     (actor, meta) => removeTournamentLogo(actor, tournamentId, meta),
     'logoRemoved',
+  );
+}
+
+/** Tournament sponsors (D146); like the logo, the outcome shows via ?status= on the page. */
+export async function addSponsorAction(
+  locale: AppLocale,
+  tournamentId: string,
+  formData: FormData,
+) {
+  await act(
+    `/${locale}/admin/tournaments/${tournamentId}/settings`,
+    async (actor, meta) => {
+      const file = formData.get('logo');
+      if (!(file instanceof File) || file.size === 0) throw new AppError('logoInvalid');
+      if (file.size > LOGO_MAX_BYTES) throw new AppError('logoTooLarge');
+      await addSponsor(
+        actor,
+        tournamentId,
+        {
+          name: formData.get('name'),
+          url: formData.get('url'),
+          bytes: new Uint8Array(await file.arrayBuffer()),
+        },
+        meta,
+      );
+    },
+    'sponsorAdded',
+  );
+}
+
+export async function moveSponsorAction(
+  locale: AppLocale,
+  tournamentId: string,
+  sponsorId: string,
+  direction: 'up' | 'down',
+) {
+  await act(`/${locale}/admin/tournaments/${tournamentId}/settings`, (actor, meta) =>
+    moveSponsor(actor, tournamentId, sponsorId, direction, meta),
+  );
+}
+
+export async function removeSponsorAction(
+  locale: AppLocale,
+  tournamentId: string,
+  sponsorId: string,
+) {
+  await act(
+    `/${locale}/admin/tournaments/${tournamentId}/settings`,
+    (actor, meta) => removeSponsor(actor, tournamentId, sponsorId, meta),
+    'sponsorRemoved',
   );
 }
 

@@ -52,6 +52,8 @@ export type ErrorCode =
   | 'newsAlreadyEmailed'
   | 'logoTooLarge'
   | 'logoInvalid'
+  | 'sponsorInvalid'
+  | 'sponsorLimit'
   | 'removeSelf'
   | 'removeStaff'
   | 'lastOwner'
@@ -141,6 +143,8 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   newsAlreadyEmailed: 409,
   logoTooLarge: 413,
   logoInvalid: 422,
+  sponsorInvalid: 422,
+  sponsorLimit: 409,
   removeSelf: 409,
   removeStaff: 409,
   lastOwner: 409,

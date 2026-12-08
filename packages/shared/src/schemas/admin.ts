@@ -313,6 +313,12 @@ export const tournamentSchema = z
   }));
 export type TournamentInput = z.infer<typeof tournamentSchema>;
 
+/** One sponsor of a tournament (D146); the logo file is checked separately. */
+export const sponsorSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  url: optionalUrl,
+});
+
 export const tournamentStatusSchema = z.object({ status: z.enum(TOURNAMENT_STATUSES) });
 
 export const organiserEmailSchema = z.object({

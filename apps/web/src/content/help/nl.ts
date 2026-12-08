@@ -336,7 +336,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
             ],
           },
           {
-            p: 'Met **Percentage terug** houd je een deel van het inschrijfgeld voor kosten, bijvoorbeeld 90% terug om 10% te houden. Hier upload je ook het logo van het toernooi; dat staat op de openbare pagina en bovenaan elke e-mail over het toernooi.',
+            p: 'Met **Percentage terug** houd je een deel van het inschrijfgeld voor kosten, bijvoorbeeld 90% terug om 10% te houden. Hier upload je ook het logo van het toernooi; dat staat op de openbare pagina en bovenaan elke e-mail over het toernooi. Onder **Sponsors** voeg je maximaal 8 sponsors toe, elk met een naam, een logo en eventueel een website; ze staan in jouw volgorde op de openbare toernooipagina.',
           },
           {
             img: {

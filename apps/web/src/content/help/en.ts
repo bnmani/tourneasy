@@ -328,7 +328,7 @@ export const en: Record<HelpGuideKey, HelpGuide> = {
             ],
           },
           {
-            p: 'The **Percentage refunded** lets you keep part of the fee for costs, for example 90% to keep 10%. Here you also upload the tournament logo, which appears on the public page and at the top of every email about the tournament.',
+            p: 'The **Percentage refunded** lets you keep part of the fee for costs, for example 90% to keep 10%. Here you also upload the tournament logo, which appears on the public page and at the top of every email about the tournament. Under **Sponsors** you add up to 8 sponsors, each with a name, a logo and an optional website; they appear on the public tournament page in the order you set.',
           },
           {
             img: {

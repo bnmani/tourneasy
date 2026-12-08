@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Navigation,
   Phone,
+  ExternalLink,
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -39,6 +40,7 @@ import { TournamentNews } from '@/components/public/tournament-news';
 import { hasPublishedDraws } from '@/server/services/draw-service';
 import { foodOrderingOpen } from '@/server/services/food-service';
 import { pageLogo } from '@/server/services/logo-service';
+import { pageSponsors } from '@/server/services/sponsor-service';
 import { getPublicTournament } from '@/server/services/public-service';
 
 type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: SearchParams };
@@ -157,6 +159,7 @@ export default async function TournamentPage({ params, searchParams }: Props) {
     return null;
   };
 
+  const sponsors = await pageSponsors(t.slug);
   return (
     <>
       <script
@@ -345,6 +348,53 @@ export default async function TournamentPage({ params, searchParams }: Props) {
               </ScrollRegion>
             )}
           </section>
+
+          {sponsors.length > 0 && (
+            <section aria-labelledby="sponsors-title">
+              <h2 id="sponsors-title" className="text-2xl font-semibold">
+                {tt('sponsors')}
+              </h2>
+              <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {sponsors.map((s) => {
+                  // The logo stands for the sponsor, so its name is the image text.
+                  const logo = (
+                    // eslint-disable-next-line @next/next/no-img-element -- served by our own endpoint
+                    <img
+                      src={s.logoUrl}
+                      alt={s.name}
+                      width={s.width}
+                      height={s.height}
+                      className="size-full object-contain"
+                    />
+                  );
+                  const tile = 'relative block h-24 rounded-lg border bg-white p-3';
+                  return (
+                    <li key={s.id}>
+                      {s.url ? (
+                        <a
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer sponsored"
+                          title={s.name}
+                          className={`${tile} hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
+                        >
+                          {logo}
+                          <ExternalLink
+                            aria-hidden="true"
+                            className="absolute top-1.5 right-1.5 size-3.5 text-slate-500"
+                          />
+                        </a>
+                      ) : (
+                        <div className={tile} title={s.name}>
+                          {logo}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </div>
 
         <aside className="space-y-4">
