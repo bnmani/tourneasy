@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
 /*
- * Design tokens (shadcn/ui convention) for the four site themes (DECISIONS.md D42). The admin
+ * Design tokens (shadcn/ui convention) for the site themes (DECISIONS.md D42). The admin
  * picks the active theme; the root layout sets it as <html data-theme="…">. Every text/background
  * pair meets WCAG 2.1 AA (≥ 4.5:1 for body text).
  *
@@ -161,6 +161,126 @@
   --font-head: var(--font-montserrat), system-ui, sans-serif;
   --font-body: var(--font-inter), system-ui, sans-serif;
   --head-tracking: 0.02em;
+  color-scheme: dark;
+}
+
+/* The mobile app's three themes (apps/mobile/src/theme). Outlines are the app's translucent
+   outline colour mixed onto the page background. */
+[data-theme='sporty'] {
+  --background: #0e1a2e;
+  --foreground: #f4f6f0;
+  --card: #1b2b47;
+  --card-foreground: #f4f6f0;
+  --primary: #c8f135;
+  --logo-bg: #024950;
+  --primary-foreground: #0e1a2e;
+  --secondary: #24375a;
+  --secondary-foreground: #f4f6f0;
+  --muted: #16243c;
+  --muted-foreground: #38fcff;
+  --accent: #24375a;
+  --accent-foreground: #f4f6f0;
+  --destructive: #ff8a7a;
+  --destructive-foreground: #0e1a2e;
+  --border: #dbdedb;
+  --input: #f2f4ee;
+  --ring: #c8f135;
+  --brand: #c8f135;
+  --brand-foreground: #0e1a2e;
+  --accent-text: #c8f135;
+  --hero: #0e1a2e;
+  --hero-foreground: #f4f6f0;
+  --hero-muted: #38fcff;
+  --hero-highlight: #c8f135;
+  --hero-card: #1b2b47;
+  --hero-card-foreground: #f4f6f0;
+  --live: #ff7a3d;
+  --live-foreground: #0e1a2e;
+  --silhouette: #060d19;
+  --font-head: var(--font-fraunces), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+  --head-tracking: -0.01em;
+  color-scheme: dark;
+}
+
+[data-theme='light'] {
+  --background: #f8ebdd;
+  --foreground: #000000;
+  --card: #d2cec6;
+  --card-foreground: #000000;
+  --primary: #594235;
+  --logo-bg: #024950;
+  --primary-foreground: #ffffff;
+  --secondary: #ede0d0;
+  --secondary-foreground: #000000;
+  --muted: #efe2d3;
+  --muted-foreground: #594235;
+  --accent: #e6d9c8;
+  --accent-foreground: #000000;
+  --destructive: #a3402e;
+  --destructive-foreground: #ffffff;
+  --border: #485058;
+  --input: #333e49;
+  --ring: #594235;
+  --brand: #594235;
+  --brand-foreground: #ffffff;
+  --accent-text: #594235;
+  --hero: #594235;
+  --hero-foreground: #f8ebdd;
+  --hero-muted: #e6d9c8;
+  --hero-highlight: #ddcba6;
+  --hero-card: #d2cec6;
+  --hero-card-foreground: #000000;
+  --live: #ff7a3d;
+  --live-foreground: #0d0d0d;
+  --silhouette: #293541;
+  --font-head: var(--font-fraunces), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+  --head-tracking: -0.01em;
+  color-scheme: light;
+}
+
+/* The top band of Light is walnut: the hero artwork only shows on a darker surface. Buttons on
+   it turn cream, or walnut on walnut would disappear. */
+[data-theme='light'] .bg-hero {
+  --brand: #f8ebdd;
+  --brand-foreground: #594235;
+}
+
+[data-theme='dark'] {
+  --background: #161a1d;
+  --foreground: #fafafa;
+  --card: #282f34;
+  --card-foreground: #fafafa;
+  --primary: #ddcba6;
+  --logo-bg: #024950;
+  --primary-foreground: #0f0f0f;
+  --secondary: #333b41;
+  --secondary-foreground: #fafafa;
+  --muted: #202529;
+  --muted-foreground: #ddcba6;
+  --accent: #333b41;
+  --accent-foreground: #fafafa;
+  --destructive: #f0a293;
+  --destructive-foreground: #161a1d;
+  --border: #afa286;
+  --input: #c3b494;
+  --ring: #ddcba6;
+  --brand: #ddcba6;
+  --brand-foreground: #0f0f0f;
+  --accent-text: #ddcba6;
+  --hero: #161a1d;
+  --hero-foreground: #fafafa;
+  --hero-muted: #ddcba6;
+  --hero-highlight: #ddcba6;
+  --hero-card: #282f34;
+  --hero-card-foreground: #fafafa;
+  --live: #ff7a3d;
+  --live-foreground: #161718;
+  --silhouette: #07090a;
+  --font-head: var(--font-fraunces), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+  --head-tracking: -0.01em;
   color-scheme: dark;
 }
 

@@ -26,6 +26,9 @@ const THEME_COLORS = {
   teal: '#003135',
   aqua: '#88bdbc',
   night: '#1f2623',
+  sporty: '#0e1a2e',
+  light: '#594235',
+  dark: '#161a1d',
 } as const;
 
 export async function generateViewport(): Promise<Viewport> {

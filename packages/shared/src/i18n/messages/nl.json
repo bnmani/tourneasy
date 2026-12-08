@@ -2175,6 +2175,18 @@
     "night": {
       "name": "Night Teal",
       "description": "Donker thema met perzik en petrol. Goed voor avondgebruik."
+    },
+    "sporty": {
+      "name": "Sporty",
+      "description": "Nachtblauw, limoen en oranje, zoals in de app."
+    },
+    "light": {
+      "name": "Light",
+      "description": "Warm crème en walnoot, zoals in de app."
+    },
+    "dark": {
+      "name": "Dark",
+      "description": "Bijna zwart leisteen en zand, zoals in de app."
     }
   },
   "Phases": {

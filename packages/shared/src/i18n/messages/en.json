@@ -2175,6 +2175,18 @@
     "night": {
       "name": "Night Teal",
       "description": "A dark theme with peach and teal. Easy on the eyes at night."
+    },
+    "sporty": {
+      "name": "Sporty",
+      "description": "Midnight blue, lime and orange, as in the app."
+    },
+    "light": {
+      "name": "Light",
+      "description": "Warm cream and walnut, as in the app."
+    },
+    "dark": {
+      "name": "Dark",
+      "description": "Near-black slate and sand, as in the app."
     }
   },
   "Phases": {
