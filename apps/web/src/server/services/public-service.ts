@@ -159,7 +159,10 @@ export async function listPublicTournaments(
   );
 }
 
-/** Current and upcoming tournaments for the home page carousel. */
+/**
+ * Current and upcoming tournaments for the home page carousel; when there are none, the latest
+ * finished ones, so the page is not empty between tournaments.
+ */
 export async function featuredTournaments(limit = 6, now = new Date()) {
   const rows = await prisma.tournament.findMany({
     where: { ...PUBLISHED, endsOn: { gte: todayDate(now) } },
@@ -167,7 +170,15 @@ export async function featuredTournaments(limit = 6, now = new Date()) {
     take: limit,
     select: summarySelect,
   });
-  return rows.map((r) => toSummary(r, now));
+  const shown = rows.length
+    ? rows
+    : await prisma.tournament.findMany({
+        where: { ...PUBLISHED, status: 'FINISHED' },
+        orderBy: [{ endsOn: 'desc' }, { name: 'asc' }],
+        take: limit,
+        select: summarySelect,
+      });
+  return shown.map((r) => toSummary(r, now));
 }
 
 /** Tournaments from the start of this month for `months` months, for the calendar page. */

@@ -72,7 +72,7 @@
     "featureScheduleTitle": "Smart scheduling",
     "featureScheduleText": "Match schedules and court plans are proposed for you and can be adjusted by hand.",
     "carouselTitle": "Now and coming up",
-    "carouselLabel": "Current and upcoming tournaments",
+    "carouselLabel": "Tournaments",
     "previous": "Previous",
     "next": "Next",
     "slide": "Tournament {current} of {total}",
