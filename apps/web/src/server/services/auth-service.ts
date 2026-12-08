@@ -20,6 +20,7 @@ import type { z } from 'zod';
 import { sendMailSafely } from '../email/mailer';
 import { renderEmail } from '../email/templates';
 import { writeAudit } from '../lib/audit';
+import { nextMemberNumber } from '../lib/member-number';
 import { hashToken, randomToken } from '../lib/crypto';
 import { AppError, validationError } from '../lib/errors';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../lib/password';
@@ -72,9 +73,7 @@ export async function signUp(
       });
       let memberNumber = claimable?.memberNumber;
       if (!memberNumber) {
-        const [row] = await tx.$queryRaw<{ value: bigint }[]>`
-          SELECT nextval('member_number_seq') AS value`;
-        memberNumber = `TE${row!.value.toString()}`;
+        memberNumber = await nextMemberNumber(tx);
       }
       const profileFields = {
         firstName: data.firstName,

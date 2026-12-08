@@ -15,6 +15,7 @@ import {
   toCsv,
 } from '@tourneasy/shared';
 import { writeAudit } from '../lib/audit';
+import { nextMemberNumber } from '../lib/member-number';
 import { excelSerialToIsoDate, looksLikeXlsx, readXlsx, toXlsx } from '../lib/xlsx';
 import { AppError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
@@ -188,13 +189,6 @@ export async function getPlayer(actor: Actor, id: string) {
   });
   if (!player) throw new AppError('notFound');
   return player;
-}
-
-export async function nextMemberNumber(tx: Prisma.TransactionClient): Promise<string> {
-  const [row] = await tx.$queryRaw<
-    { value: bigint }[]
-  >`SELECT nextval('member_number_seq') AS value`;
-  return `TE${row!.value.toString()}`;
 }
 
 export function profileData(input: ReturnType<typeof adminPlayerSchema.parse>) {

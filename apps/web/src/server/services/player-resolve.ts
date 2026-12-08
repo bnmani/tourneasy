@@ -7,7 +7,8 @@
 import { prisma } from '@tourneasy/db';
 import { adminPlayerSchema, fieldErrors } from '@tourneasy/shared';
 import { excelSerialToIsoDate } from '../lib/xlsx';
-import { nameKey, nextMemberNumber, profileData } from './player-service';
+import { nextMemberNumber } from '../lib/member-number';
+import { nameKey, profileData } from './player-service';
 import { playerSelect, type PlayerRow } from './registration-service';
 
 export type PlayerSpec = {
