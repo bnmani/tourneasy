@@ -143,7 +143,7 @@ export type ScheduleLine = {
 };
 export type ScheduleDay = { label: string; matches: ScheduleLine[] };
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

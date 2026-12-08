@@ -275,8 +275,14 @@ export function TextAreaField({
   defaultValue,
   rows = 4,
   maxLength,
+  placeholder,
   ...field
-}: Omit<FieldProps, 'children'> & { defaultValue?: string; rows?: number; maxLength?: number }) {
+}: Omit<FieldProps, 'children'> & {
+  defaultValue?: string;
+  rows?: number;
+  maxLength?: number;
+  placeholder?: string;
+}) {
   const value = valueOf(field.state, field.name) ?? defaultValue ?? '';
   return (
     <Field key={value} {...field}>
@@ -288,6 +294,7 @@ export function TextAreaField({
           defaultValue={value}
           rows={rows}
           maxLength={maxLength}
+          placeholder={placeholder}
           className={cn(inputClass, 'h-auto py-2')}
         />
       )}

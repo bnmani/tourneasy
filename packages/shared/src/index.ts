@@ -6,3 +6,4 @@ export * from './schemas/admin';
 export * from './schemas/public';
 export * from './schemas/registration';
 export * from './schemas/umpire';
+export * from './schemas/contact';

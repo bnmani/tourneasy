@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { HelpGuideView } from '@/components/help/help-guide';
 import { helpGuide } from '@/content/help';
+import { Link } from '@/i18n/navigation';
 import { pageLocale, type LocaleParams } from '@/lib/page';
-import { CONTACT_EMAIL } from '@/lib/site';
 
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await pageLocale(params);
@@ -24,7 +24,13 @@ export default async function HelpPage({ params }: LocaleParams) {
       </h1>
       <HelpGuideView guide={guide} locale={locale} contentsLabel={t('contents')} />
       <p className="mt-14 border-t pt-6 text-sm text-muted-foreground">
-        {t('stuck', { email: CONTACT_EMAIL })}
+        {t.rich('stuck', {
+          link: (chunks) => (
+            <Link href="/contact" className="underline underline-offset-4">
+              {chunks}
+            </Link>
+          ),
+        })}
       </p>
     </div>
   );

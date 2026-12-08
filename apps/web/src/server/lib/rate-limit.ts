@@ -28,6 +28,10 @@ export const LIMITS = {
   // signing in at once rarely fail more than a few times) but caps guessing at about 2,900 a day.
   // While tripped PIN sign-in is closed for everyone; the QR link still works.
   umpireFailedPinGlobal: { limit: 30, windowSeconds: 15 * 60 },
+  // The public contact form lands in our own inbox: per visitor, and all visitors together
+  // because the address a visitor appears to have can be faked.
+  contactPerIp: { limit: 5, windowSeconds: 60 * 60 },
+  contactGlobal: { limit: 60, windowSeconds: 60 * 60 },
 } satisfies Record<string, RateLimit>;
 
 /**
