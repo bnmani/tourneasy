@@ -18,7 +18,7 @@ import { amountsDue } from '../payments/pricing';
 import { buildCheckInPdf } from '../pdf/checkin-pdf';
 import { tournamentLogoFile } from './logo-service';
 import { markShareAsPaid } from './payment-service';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import { fullName } from './registration-service';
 import type { Actor } from './session-service';
 
@@ -256,7 +256,7 @@ export async function setPlayerCheckIn(
   present: boolean,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'results');
   await prisma.$transaction(async (tx) => {
     const { count } = await tx.registrationParticipant.updateMany({
       where: {
@@ -287,7 +287,7 @@ export async function payAtDesk(
   playerId: string,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'entries');
   const unpaid = await prisma.registrationParticipant.findMany({
     where: {
       playerId,

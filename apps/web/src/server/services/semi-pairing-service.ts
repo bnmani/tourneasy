@@ -11,7 +11,7 @@ import { parseInput } from '../lib/validation';
 import { writeAudit } from '../lib/audit';
 import { AppError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
-import { assertCanManageTournament } from './permissions';
+import { assertCan } from './permissions';
 import type { Actor } from './session-service';
 
 type Tx = Prisma.TransactionClient;
@@ -44,7 +44,7 @@ export async function setSemiPairing(
   on: boolean,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'draws');
   const event = await prisma.tournamentEvent.findFirst({
     where: { id: eventId, tournamentId },
     select: { id: true },
@@ -216,7 +216,7 @@ export async function swapSemiTeams(
   const mine = rows.find((r) => r.id === matchId);
   const other = rows.find((r) => r.id === otherMatchId);
   if (!mine || !other) throw new AppError('notFound');
-  await assertCanManageTournament(actor, mine.draw.event.tournamentId);
+  await assertCan(actor, mine.draw.event.tournamentId, 'draws');
   if (mine.drawId !== other.drawId || mine.round !== other.round) throw new AppError('validation');
   if (mine.draw.type === 'DOUBLE_KNOCKOUT' || mine.bracket !== 'W')
     throw new AppError('validation');

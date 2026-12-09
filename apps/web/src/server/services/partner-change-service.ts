@@ -27,7 +27,7 @@ import { appUrl } from '../lib/urls';
 import { parseInput } from '../lib/validation';
 import { refundPlan } from '../payments/pricing';
 import { loadTournament, pickSchema, pickSpec } from './entry-import-service';
-import { assertCanManageTournament } from './permissions';
+import { assertCan } from './permissions';
 import { namesakes, resolvePlayer } from './player-resolve';
 import {
   cancelEntryAsOrganiser,
@@ -137,7 +137,7 @@ export async function changePartner(
   const data = parseInput(changeSchema, input);
   const entry = await loadEntry(registrationId);
   if (!entry) throw new AppError('notFound');
-  await assertCanManageTournament(actor, entry.event.tournamentId);
+  await assertCan(actor, entry.event.tournamentId, 'entries');
   const t = await loadTournament(entry.event.tournamentId);
   const event = t.events.find((e) => e.id === entry.eventId);
   if (!event || !isDoubles(event.discipline)) throw validationError({ partner: 'invalid' });

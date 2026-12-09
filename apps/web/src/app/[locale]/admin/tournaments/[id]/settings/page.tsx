@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { firstParam, pageLocale, type SearchParams } from '@/lib/page';
 import {
   removeOrganiserAction,
+  setOrganiserRightsAction,
   removeTournamentLogoAction,
   removeSponsorAction,
   moveSponsorAction,
@@ -219,16 +220,42 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
         ) : (
           <ul className="divide-y rounded-md border">
             {tournament.organisers.map((o) => (
-              <li key={o.id} className="flex items-center justify-between gap-3 p-3">
-                <span>
-                  {o.user.name}{' '}
-                  <span className="text-sm text-muted-foreground">({o.user.email})</span>
-                </span>
+              <li key={o.id} className="space-y-3 p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span>
+                    {o.user.name}{' '}
+                    <span className="text-sm text-muted-foreground">({o.user.email})</span>
+                  </span>
+                  {isAdmin && (
+                    <form action={removeOrganiserAction.bind(null, locale, tournament.id)}>
+                      <input type="hidden" name="userId" value={o.user.id} />
+                      <Button type="submit" size="sm" variant="ghost">
+                        {t('tournaments.removeOrganiser')}
+                      </Button>
+                    </form>
+                  )}
+                </div>
                 {isAdmin && (
-                  <form action={removeOrganiserAction.bind(null, locale, tournament.id)}>
+                  <form
+                    action={setOrganiserRightsAction.bind(null, locale, tournament.id)}
+                    className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm"
+                  >
                     <input type="hidden" name="userId" value={o.user.id} />
-                    <Button type="submit" size="sm" variant="ghost">
-                      {t('tournaments.removeOrganiser')}
+                    {(
+                      [
+                        ['canManageEntries', o.canManageEntries, 'rightEntries'],
+                        ['canManageDraws', o.canManageDraws, 'rightDraws'],
+                        ['canEnterResults', o.canEnterResults, 'rightResults'],
+                        ['canRefund', o.canRefund, 'rightRefund'],
+                      ] as const
+                    ).map(([name, checked, label]) => (
+                      <label key={name} className="flex items-center gap-2">
+                        <input type="checkbox" name={name} defaultChecked={checked} />
+                        {t(`tournaments.${label}`)}
+                      </label>
+                    ))}
+                    <Button type="submit" size="sm" variant="outline">
+                      {t('tournaments.rightsSave')}
                     </Button>
                   </form>
                 )}

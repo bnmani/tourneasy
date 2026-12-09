@@ -427,6 +427,55 @@ export async function addOrganiser(
   return { linked: false };
 }
 
+/** What one organiser may change on this tournament; reading is always allowed (admin only). */
+export type OrganiserRights = {
+  canManageEntries: boolean;
+  canManageDraws: boolean;
+  canEnterResults: boolean;
+  canRefund: boolean;
+};
+
+export async function setOrganiserRights(
+  actor: Actor,
+  tournamentId: string,
+  userId: string,
+  rights: OrganiserRights,
+  meta: RequestMeta,
+) {
+  assertAdmin(actor);
+  const where = { tournamentId_userId: { tournamentId, userId } };
+  const before = await prisma.tournamentOrganiser.findUnique({
+    where,
+    select: {
+      canManageEntries: true,
+      canManageDraws: true,
+      canEnterResults: true,
+      canRefund: true,
+    },
+  });
+  if (!before) throw new AppError('notFound');
+  await prisma.$transaction(async (tx) => {
+    await tx.tournamentOrganiser.update({
+      where,
+      data: {
+        canManageEntries: rights.canManageEntries,
+        canManageDraws: rights.canManageDraws,
+        canEnterResults: rights.canEnterResults,
+        canRefund: rights.canRefund,
+      },
+    });
+    await writeAudit(tx, {
+      actorId: actor.userId,
+      action: 'tournament.organiser.rights',
+      entityType: 'Tournament',
+      entityId: tournamentId,
+      before: { userId, ...before },
+      after: { userId, ...rights },
+      meta,
+    });
+  });
+}
+
 export async function removeOrganiser(
   actor: Actor,
   tournamentId: string,

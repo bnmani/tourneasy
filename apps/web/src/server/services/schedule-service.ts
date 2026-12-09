@@ -31,7 +31,7 @@ import { parseInput } from '../lib/validation';
 import { appUrl, siteUrl } from '../lib/urls';
 import type { ScheduleDay } from '../email/templates';
 import { enqueueEmails } from './notification-service';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import { eventText, fullName, publicName } from './registration-service';
 import type { Actor } from './session-service';
 import { emailLogo } from './logo-service';
@@ -280,7 +280,7 @@ export async function proposeTournamentSchedule(
   input: unknown,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'draws');
   const { mode } = parseInput(proposeSchema, input ?? {});
   const t = await loadTournament(tournamentId);
   const courts = await ensureCourts(prisma, t);
@@ -416,7 +416,7 @@ export async function placeMatch(actor: Actor, matchId: string, input: unknown, 
   const start = amsterdamLocalToUtc(startsAt);
   if (slot && start && slot.courtId === courtId && slot.startsAt.getTime() === start.getTime()) {
     const m = await matchTournament(matchId);
-    await assertCanManageTournament(actor, m.tournamentId);
+    await assertCan(actor, m.tournamentId, 'draws');
     return;
   }
   await moveMatch(actor, matchId, input, meta);
@@ -424,7 +424,7 @@ export async function placeMatch(actor: Actor, matchId: string, input: unknown, 
 
 export async function moveMatch(actor: Actor, matchId: string, input: unknown, meta: RequestMeta) {
   const m = await matchTournament(matchId);
-  await assertCanManageTournament(actor, m.tournamentId);
+  await assertCan(actor, m.tournamentId, 'draws');
   const { courtId, startsAt } = parseInput(moveSchema, input);
   const t = await loadTournament(m.tournamentId);
   const courts = await ensureCourts(prisma, t);
@@ -476,7 +476,7 @@ export async function swapMatches(actor: Actor, input: unknown, meta: RequestMet
   const [ma, mb] = await Promise.all([matchTournament(a), matchTournament(b)]);
   if (ma.tournamentId !== mb.tournamentId)
     throw new AppError('validation', { fields: { b: 'invalid' } });
-  await assertCanManageTournament(actor, ma.tournamentId);
+  await assertCan(actor, ma.tournamentId, 'draws');
   const slots = await prisma.courtSlot.findMany({ where: { matchId: { in: [a, b] } } });
   const sa = slots.find((s) => s.matchId === a);
   const sb = slots.find((s) => s.matchId === b);
@@ -528,7 +528,7 @@ export async function swapMatches(actor: Actor, input: unknown, meta: RequestMet
 
 export async function unscheduleMatch(actor: Actor, matchId: string, meta: RequestMeta) {
   const m = await matchTournament(matchId);
-  await assertCanManageTournament(actor, m.tournamentId);
+  await assertCan(actor, m.tournamentId, 'draws');
   if (m.status !== 'SCHEDULED') throw new AppError('drawStarted');
   await prisma.$transaction(async (tx) => {
     await tx.courtSlot.deleteMany({ where: { matchId } });
@@ -548,7 +548,7 @@ export async function publishSchedule(
   publish: boolean,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'draws');
   await prisma.$transaction(async (tx) => {
     await tx.courtSlot.updateMany({ where: { tournamentId }, data: { isPublished: publish } });
     // Stamped after the slots, so only later changes count as "changed".

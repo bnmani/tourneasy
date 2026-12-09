@@ -700,6 +700,29 @@ describe('refunds and desk payments', () => {
     expect(gateway.refunds).toMatchObject([{ amountCents: 1500 }]);
   });
 
+  it('an organiser decides on refunds only with the refund right on that tournament', async () => {
+    const { t, anna, registrationId } = await paidEntry({ refundPolicy: 'ADMIN_APPROVAL' });
+    await withdrawMyRegistration(anna.actor, registrationId, {}, meta, NOW);
+    const admin = await player({}, Role.ADMIN);
+    const requestId = (await paymentsOverview(admin.actor)).refundRequests[0]!.id;
+    const org = await player({}, Role.ORGANISER);
+    await prisma.tournamentOrganiser.create({ data: { tournamentId: t.id, userId: org.userId } });
+    // The default has the refund right off.
+    await expect(approveRefund(org.actor, requestId, meta)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await prisma.tournamentOrganiser.updateMany({
+      where: { tournamentId: t.id, userId: org.userId },
+      data: { canRefund: true },
+    });
+    expect(await approveRefund(org.actor, requestId, meta)).toBe('SUCCEEDED');
+    // Another tournament's organiser, even with the right there, doesn't see this refund.
+    const other = await player({}, Role.ORGANISER);
+    await expect(rejectRefund(other.actor, requestId, meta)).rejects.toMatchObject({
+      code: 'notFound',
+    });
+  });
+
   it('pays back in full when the organisers cancel, whatever the policy', async () => {
     const { registrationId } = await paidEntry({ refundPolicy: 'NO_REFUNDS' });
     const admin = await player({}, Role.ADMIN);

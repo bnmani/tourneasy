@@ -19,7 +19,7 @@ import { effectiveMaxParticipants } from './pricing-service';
 import type { RequestMeta } from '../lib/request-meta';
 import { parseInput } from '../lib/validation';
 import { looksLikeXlsx, readXlsx, toXlsx } from '../lib/xlsx';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import { namesakes, resolvePlayer, type PlayerSpec } from './player-resolve';
 import {
   ACTIVE,
@@ -253,7 +253,7 @@ export async function importTournamentEntries(
   bytes: Uint8Array,
   meta: RequestMeta,
 ): Promise<EntryImportResult> {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'entries');
   const t = await loadTournament(tournamentId);
   const rows = readRows(bytes).filter((r) => Object.values(r).some((v) => v !== ''));
   if (rows.length === 0 || !('event' in rows[0]!)) throw new AppError('csvInvalid');
@@ -473,7 +473,7 @@ export async function addEntryAsOrganiser(
   /** The language of the page, for the category name in the reply. */
   locale: AppLocale = actor.locale,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'entries');
   const data = parseInput(addEntrySchema, input);
   const t = await loadTournament(tournamentId);
   const event = t.events.find((e) => e.id === data.eventId);

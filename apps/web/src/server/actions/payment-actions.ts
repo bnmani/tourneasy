@@ -95,9 +95,14 @@ export async function reopenRefundAction(locale: AppLocale, refundId: string, ba
   );
 }
 
-export async function refundDecisionAction(locale: AppLocale, refundId: string, approve: boolean) {
+export async function refundDecisionAction(
+  locale: AppLocale,
+  refundId: string,
+  approve: boolean,
+  back?: string,
+) {
   await act(
-    `/${locale}/admin/payments`,
+    back?.startsWith(`/${locale}/admin`) ? back : `/${locale}/admin/payments`,
     approve ? 'refundApproved' : 'refundRejected',
     async () => {
       const actor = await actorOrThrow();

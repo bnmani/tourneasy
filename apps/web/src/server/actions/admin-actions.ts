@@ -34,6 +34,7 @@ import {
   changeTournamentStatus,
   createTournament,
   removeOrganiser,
+  setOrganiserRights,
   setTournamentPublished,
   updateTournament,
 } from '../services/tournament-service';
@@ -218,6 +219,29 @@ export async function acceptOrganiserInviteAction(locale: AppLocale, token: stri
   }
   revalidatePath('/', 'layout');
   redirect(target);
+}
+
+export async function setOrganiserRightsAction(
+  locale: AppLocale,
+  tournamentId: string,
+  formData: FormData,
+) {
+  const userId = String(formData.get('userId') ?? '');
+  const on = (name: string) => formData.get(name) === 'on';
+  await act(`/${locale}/admin/tournaments/${tournamentId}/settings`, (actor, meta) =>
+    setOrganiserRights(
+      actor,
+      tournamentId,
+      userId,
+      {
+        canManageEntries: on('canManageEntries'),
+        canManageDraws: on('canManageDraws'),
+        canEnterResults: on('canEnterResults'),
+        canRefund: on('canRefund'),
+      },
+      meta,
+    ),
+  );
 }
 
 export async function removeOrganiserAction(

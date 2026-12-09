@@ -31,7 +31,7 @@ import { effectiveMaxParticipants } from './pricing-service';
 import { parseInput } from '../lib/validation';
 import { amountsDue, HOLD_MINUTES, paymentsEnabled, PROMOTION_HOURS } from '../payments/pricing';
 import { refundsForCancelledRegistration } from './refund-service';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import type { Actor } from './session-service';
 import { emailLogo } from './logo-service';
 
@@ -1430,7 +1430,7 @@ export async function cancelEntryAsOrganiser(
     select: { id: true, event: { select: { tournamentId: true } } },
   });
   if (!r) throw new AppError('notFound');
-  await assertCanManageTournament(actor, r.event.tournamentId);
+  await assertCan(actor, r.event.tournamentId, 'entries');
   await cancelRegistration(r.id, actor.userId, reason, meta, 'registration.cancelByOrganiser', now);
   // Cancelled by the organisers: whatever was paid goes back in full, at once, or (D119) as a
   // request an admin approves first.
@@ -1544,7 +1544,7 @@ export async function restoreRegistration(
     },
   });
   if (!r) throw new AppError('notFound');
-  await assertCanManageTournament(actor, r.event.tournamentId);
+  await assertCan(actor, r.event.tournamentId, 'entries');
   const refunds = r.orderItems.flatMap((i) => i.refunds);
   if (refunds.some((f) => f.status === 'APPROVED' || f.status === 'PENDING'))
     throw new AppError('refundInProgress');

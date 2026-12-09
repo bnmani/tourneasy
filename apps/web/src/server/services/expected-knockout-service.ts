@@ -21,7 +21,7 @@ import {
 import { messages } from '@tourneasy/shared/i18n';
 import { writeAudit } from '../lib/audit';
 import type { RequestMeta } from '../lib/request-meta';
-import { assertCanManageTournament } from './permissions';
+import { assertCan } from './permissions';
 import { eventText } from './registration-service';
 import { knockoutRoundName, scheduleDays } from './schedule-service';
 import type { Actor } from './session-service';
@@ -45,7 +45,7 @@ export async function setExpectedKnockout(
   on: boolean,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'draws');
   const list = (await offList()).filter((id) => id !== tournamentId);
   const next = on ? list : [...list, tournamentId];
   await prisma.$transaction(async (tx) => {

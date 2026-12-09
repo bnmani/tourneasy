@@ -26,7 +26,7 @@ import { AppError, validationError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
 import { assertNoUmpireEvents } from '../lib/umpire-delete-guard';
 import { parseInput } from '../lib/validation';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import { eventText, fullName } from './registration-service';
 import type { Actor } from './session-service';
 
@@ -236,7 +236,7 @@ const seedsSchema = z.object({
 /** Sets the seeds by hand (1, 2, 3 … without gaps or doubles). */
 export async function setSeeds(actor: Actor, eventId: string, input: unknown, meta: RequestMeta) {
   const event = await loadEvent(eventId);
-  await assertCanManageTournament(actor, event.tournamentId);
+  await assertCan(actor, event.tournamentId, 'draws');
   await assertDraft(eventId);
   const { seeds } = parseInput(seedsSchema, input);
   const numbers = seeds
@@ -271,7 +271,7 @@ export async function applySuggestedSeeds(
   meta: RequestMeta,
 ) {
   const event = await loadEvent(eventId);
-  await assertCanManageTournament(actor, event.tournamentId);
+  await assertCan(actor, event.tournamentId, 'draws');
   const entries = (await drawEntries(event)).filter((e) => e.complete);
   const order = suggestSeedOrder(entries.map((e) => e.candidate)).slice(
     0,
@@ -452,7 +452,7 @@ export async function generateDraw(
   rng: Rng = Math.random,
 ) {
   const event = await loadEvent(eventId);
-  await assertCanManageTournament(actor, event.tournamentId);
+  await assertCan(actor, event.tournamentId, 'draws');
   await assertDraft(eventId);
   const all = await drawEntries(event);
   const entries = all.filter((e) => e.complete);
@@ -562,7 +562,7 @@ export async function swapEntries(
   meta: RequestMeta,
 ) {
   const event = await loadEvent(eventId);
-  await assertCanManageTournament(actor, event.tournamentId);
+  await assertCan(actor, event.tournamentId, 'draws');
   await assertDraft(eventId);
   const { a, b } = parseInput(swapSchema, input);
   const rows = await prisma.drawEntry.findMany({
@@ -646,7 +646,7 @@ export async function publishDraws(
   meta: RequestMeta,
 ) {
   const event = await loadEvent(eventId);
-  await assertCanManageTournament(actor, event.tournamentId);
+  await assertCan(actor, event.tournamentId, 'draws');
   const draws = await prisma.draw.findMany({
     where: { eventId },
     select: { id: true, status: true },
@@ -682,7 +682,7 @@ export async function publishDraws(
 
 export async function deleteDraft(actor: Actor, eventId: string, meta: RequestMeta) {
   const event = await loadEvent(eventId);
-  await assertCanManageTournament(actor, event.tournamentId);
+  await assertCan(actor, event.tournamentId, 'draws');
   await assertDraft(eventId);
   await prisma.$transaction(async (tx) => {
     await assertNoUmpireEvents(tx, { draw: { eventId } });

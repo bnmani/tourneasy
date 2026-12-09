@@ -23,7 +23,7 @@ import { writeAudit } from '../lib/audit';
 import { AppError, validationError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
 import { parseInput } from '../lib/validation';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import { recordResult } from './results-service';
 import type { Actor } from './session-service';
 import { activeUmpire, assertNoOtherHold } from './umpire-court-service';
@@ -440,7 +440,7 @@ export async function correctMatchScore(
   const next = parseInput(gamesSchema, games) as Game[];
   await transaction(async (tx) => {
     const desk = await loadDeskMatch(tx, matchId);
-    await assertCanManageTournament(actor, desk.match.draw.event.tournamentId);
+    await assertCan(actor, desk.match.draw.event.tournamentId, 'results');
     if (desk.match.status !== 'AWAITING_DESK') throw new AppError('statusTransition');
     // The desk must have seen the current state: refuse before any write.
     if (version !== desk.match.version) throw new AppError('resultConflict');
@@ -473,7 +473,7 @@ export async function confirmMatchResult(
   version: number,
 ): Promise<void> {
   const desk = await loadDeskMatch(prisma, matchId);
-  await assertCanManageTournament(actor, desk.match.draw.event.tournamentId);
+  await assertCan(actor, desk.match.draw.event.tournamentId, 'results');
   if (desk.match.status !== 'AWAITING_DESK') throw new AppError('statusTransition');
   // Only the version the desk was shown can be confirmed (recordResult checks it again).
   if (version !== desk.match.version) throw new AppError('resultConflict');
@@ -613,7 +613,7 @@ export async function resolveDeskAlert(
     },
   });
   if (!alert) throw new AppError('notFound');
-  await assertCanManageTournament(actor, alert.takeoverRequest.fromUmpire.tournamentId);
+  await assertCan(actor, alert.takeoverRequest.fromUmpire.tournamentId, 'results');
   await transaction(async (tx) => {
     // The status flip is the lock: only one caller can move OPEN to RESOLVED.
     const { count } = await tx.deskAlert.updateMany({

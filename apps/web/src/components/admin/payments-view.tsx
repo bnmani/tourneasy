@@ -175,12 +175,12 @@ export async function PaymentsView({
                 </div>
                 {canDecide ? (
                   <div className="flex gap-2">
-                    <form action={refundDecisionAction.bind(null, locale, r.id, true)}>
+                    <form action={refundDecisionAction.bind(null, locale, r.id, true, backPath)}>
                       <Button type="submit" size="sm">
                         {tp('approve')}
                       </Button>
                     </form>
-                    <form action={refundDecisionAction.bind(null, locale, r.id, false)}>
+                    <form action={refundDecisionAction.bind(null, locale, r.id, false, backPath)}>
                       <Button type="submit" size="sm" variant="outline">
                         {tp('reject')}
                       </Button>

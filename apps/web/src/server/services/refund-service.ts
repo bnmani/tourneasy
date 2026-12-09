@@ -15,7 +15,7 @@ import type { RequestMeta } from '../lib/request-meta';
 import { appUrl } from '../lib/urls';
 import { getGateway } from '../payments/gateway';
 import { refundPlan } from '../payments/pricing';
-import { assertAdmin } from './permissions';
+import { assertCan, isAdmin } from './permissions';
 import type { Actor } from './session-service';
 
 const refundSelect = {
@@ -246,8 +246,21 @@ export async function applyRefundUpdate(
   if (status === 'succeeded') await notifyRefund(refund.id, 'processed');
 }
 
+/** Admins decide on every refund; an organiser only with the refund right on that tournament. */
+async function assertCanDecide(actor: Actor | null, refundId: string) {
+  if (!actor) throw new AppError('unauthorized');
+  if (isAdmin(actor)) return;
+  if (!actor.roles.includes('ORGANISER')) throw new AppError('forbidden');
+  const refund = await prisma.refund.findUnique({
+    where: { id: refundId },
+    select: { payment: { select: { order: { select: { tournamentId: true } } } } },
+  });
+  if (!refund) throw new AppError('notFound');
+  await assertCan(actor, refund.payment.order.tournamentId, 'refund');
+}
+
 export async function approveRefund(actor: Actor, refundId: string, meta: RequestMeta) {
-  assertAdmin(actor);
+  await assertCanDecide(actor, refundId);
   const refund = await prisma.refund.findUnique({
     where: { id: refundId },
     select: { status: true },
@@ -259,7 +272,7 @@ export async function approveRefund(actor: Actor, refundId: string, meta: Reques
 }
 
 export async function rejectRefund(actor: Actor, refundId: string, meta: RequestMeta) {
-  assertAdmin(actor);
+  await assertCanDecide(actor, refundId);
   const refund = await prisma.refund.findUnique({
     where: { id: refundId },
     select: { status: true },
@@ -286,7 +299,7 @@ export async function rejectRefund(actor: Actor, refundId: string, meta: Request
  * that follows sends one).
  */
 export async function reopenRefund(actor: Actor, refundId: string, meta: RequestMeta) {
-  assertAdmin(actor);
+  await assertCanDecide(actor, refundId);
   const refund = await prisma.refund.findUnique({
     where: { id: refundId },
     select: { status: true, orderItemId: true, paymentId: true },

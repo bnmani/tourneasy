@@ -22,7 +22,7 @@ import {
 } from '../payments/gateway';
 import { amountsDue, HOLD_MINUTES } from '../payments/pricing';
 import { applyFoodIntent } from './food-service';
-import { assertAdmin, assertCanManageTournament, assertOwner } from './permissions';
+import { assertAdmin, assertCan, assertCanManageTournament, assertOwner } from './permissions';
 import { applyPackageIntent } from './pricing-service';
 import { discounted, resolveCode } from './entry-discount-service';
 import { refundsForCancelledRegistration, applyRefundUpdate } from './refund-service';
@@ -552,7 +552,7 @@ export async function markShareAsPaid(
   });
   if (!share) throw new AppError('notFound');
   const tournament = share.registration.event.tournament;
-  await assertCanManageTournament(actor, tournament.id);
+  await assertCan(actor, tournament.id, 'entries');
   if (share.paymentStatus !== 'UNPAID' || !share.active) throw new AppError('statusTransition');
   const full =
     (await amountsDue(share.playerId, tournament.id)).get(share.id) ??
@@ -718,7 +718,7 @@ export async function undoDeskPayment(actor: Actor, input: unknown, meta: Reques
     },
   });
   if (!share) throw new AppError('notFound');
-  await assertCanManageTournament(actor, share.registration.event.tournamentId);
+  await assertCan(actor, share.registration.event.tournamentId, 'entries');
   const item = await prisma.orderItem.findFirst({
     where: { participantId: share.id, refundedCents: 0, ...deskPaidItem },
     orderBy: { order: { createdAt: 'desc' } },
@@ -759,7 +759,7 @@ export async function undoDeskPaymentsForPlayer(
   playerId: string,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'entries');
   const shares = await prisma.registrationParticipant.findMany({
     where: {
       playerId,

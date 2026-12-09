@@ -27,7 +27,7 @@ import { assertNoUmpireEvents } from '../lib/umpire-delete-guard';
 import { parseInput } from '../lib/validation';
 import { advance, resolveByes } from './draw-service';
 import { assertSemisOpen, holdsWinnerForSemis, pairSemis } from './semi-pairing-service';
-import { assertCanManageTournament, assertOwner } from './permissions';
+import { assertCan, assertCanManageTournament, assertOwner } from './permissions';
 import { isCheckInClosed, isScoreLocked } from '../lib/match-lock';
 import { fullName, publicName } from './registration-service';
 import type { Actor } from './session-service';
@@ -88,7 +88,7 @@ type MatchForResult = Awaited<ReturnType<typeof loadMatch>>;
 
 async function authorise(actor: Actor, matchId: string) {
   const m = await loadMatch(matchId);
-  await assertCanManageTournament(actor, m.draw.event.tournamentId);
+  await assertCan(actor, m.draw.event.tournamentId, 'results');
   if (m.draw.status === 'DRAFT') throw new AppError('drawNotPublished');
   if (!m.entryA?.registrationId || !m.entryB?.registrationId) throw new AppError('matchNotReady');
   if (isScoreLocked(m)) throw new AppError('matchLocked');
@@ -393,7 +393,7 @@ export async function setCheckIn(
     select: { id: true, registration: { select: { event: { select: { tournamentId: true } } } } },
   });
   if (!p) throw new AppError('notFound');
-  await assertCanManageTournament(actor, p.registration.event.tournamentId);
+  await assertCan(actor, p.registration.event.tournamentId, 'results');
   // Check-in from a match card: refused once that match's check-in is closed.
   if (matchId) {
     const m = await prisma.match.findUnique({
