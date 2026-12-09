@@ -146,10 +146,10 @@ describe('email verification', () => {
 });
 
 describe('password reset', () => {
-  it('says when no account uses the email (D117)', async () => {
-    await expect(requestPasswordReset({ email: 'ghost@example.test' }, meta)).rejects.toMatchObject(
-      { code: 'validation', details: { fields: { email: 'accountNotFound' } } },
-    );
+  it('answers the same when no account uses the email, and sends nothing', async () => {
+    await expect(
+      requestPasswordReset({ email: 'ghost@example.test' }, meta),
+    ).resolves.toBeUndefined();
     expect(lastMailTo('ghost@example.test').mail).toBeUndefined();
   });
 

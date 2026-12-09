@@ -255,7 +255,6 @@
     "partnerSame": "This player is already the partner in this entry.",
     "playerOnCourt": "A player in this match is still on court. Enter the result of that match first.",
     "courtInUse": "This court is still in use. Enter the result of the match on it first.",
-    "accountNotFound": "Account not found with the email address you provided. Enter the correct email address to receive the password reset link.",
     "matchNotScheduled": "Put this match on a court and time before it starts."
   },
   "Auth": {
@@ -322,7 +321,7 @@
       "text": "Enter the email address of your account. We will send you a link to choose a new password.",
       "email": "Email address",
       "submit": "Send link",
-      "sent": "The password reset email is on its way. Check your inbox (and your spam folder). The link is valid for 1 hour.",
+      "sent": "If an account exists for this email address, a password reset email is on its way. Check your inbox (and your spam folder). The link is valid for 1 hour.",
       "backToLogin": "Back to log in"
     },
     "reset": {

@@ -281,8 +281,9 @@ export async function requestPasswordReset(input: unknown, meta: RequestMeta): P
     where: { email },
     include: { playerProfile: { select: { firstName: true } } },
   });
-  if (!user || !user.isActive || user.deletedAt || user.anonymisedAt)
-    throw validationError({ email: 'accountNotFound' });
+  // Same answer whether or not an account exists, so the form can't be used to find out who
+  // has one (the rate limits above still count).
+  if (!user || !user.isActive || user.deletedAt || user.anonymisedAt) return;
 
   const token = randomToken();
   await prisma.$transaction([
