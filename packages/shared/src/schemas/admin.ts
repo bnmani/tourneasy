@@ -295,17 +295,27 @@ export const tournamentSchema = z
       });
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [path], message });
-    if (v.endsOn < v.startsOn) issue('endsOn', 'endBeforeStart');
-    if (v.registrationClosesAt <= v.registrationOpensAt)
-      issue('registrationClosesAt', 'deadlineOrder');
+    // These checks also run when a date failed its own check: compare real dates only.
+    const [startsOn, endsOn, opens, closes, withdraw] = [
+      v.startsOn,
+      v.endsOn,
+      v.registrationOpensAt,
+      v.registrationClosesAt,
+      v.withdrawalDeadline,
+    ].map((d: unknown) => (d instanceof Date ? d.getTime() : NaN)) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    if (endsOn < startsOn) issue('endsOn', 'endBeforeStart');
+    if (closes <= opens) issue('registrationClosesAt', 'deadlineOrder');
     // Entries close before the first day starts (Dutch midnight ≈ start date 00:00 UTC − 1/2 h).
-    if (v.registrationClosesAt.getTime() > v.startsOn.getTime())
-      issue('registrationClosesAt', 'deadlineAfterStart');
-    if (v.withdrawalDeadline.getTime() > v.startsOn.getTime())
-      issue('withdrawalDeadline', 'deadlineAfterStart');
+    if (closes > startsOn) issue('registrationClosesAt', 'deadlineAfterStart');
+    if (withdraw > startsOn) issue('withdrawalDeadline', 'deadlineAfterStart');
     // Withdrawing is only possible while entries are open (draws are made after closing).
-    if (v.withdrawalDeadline > v.registrationClosesAt)
-      issue('withdrawalDeadline', 'withdrawalAfterClose');
+    if (withdraw > closes) issue('withdrawalDeadline', 'withdrawalAfterClose');
   })
   .transform(({ bundlePrices, ...v }) => ({
     ...v,

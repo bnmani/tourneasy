@@ -14,7 +14,7 @@ export default async function UmpireSignInPage({ params }: LocaleParams) {
   const t = await getTranslations({ locale, namespace: 'UmpireSignIn' });
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
+    <div className="mx-auto max-w-lg space-y-6 px-4 py-10">
       <header>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
         <p className="mt-1 text-muted-foreground">{t('intro')}</p>

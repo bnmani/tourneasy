@@ -23,7 +23,10 @@ function useQuick() {
       if (!result.ok)
         setError(
           te.has(result.error as 'unexpected')
-            ? te(result.error as 'unexpected', { minutes: 15, min: 10 })
+            ? te(
+                result.error as 'unexpected',
+                { minutes: 15, min: 10, game: result.game ?? '' } as never,
+              )
             : te('unexpected'),
         );
     });

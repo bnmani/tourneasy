@@ -14,8 +14,8 @@ export async function SiteFooter() {
 
   return (
     <footer className="bg-hero text-sm text-hero-muted">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-hero-foreground" style={invertedMark}>
+      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="shrink-0 text-hero-foreground" style={invertedMark}>
           {/* The logo carries the tagline, "Tournament made easy". */}
           <Logo />
         </div>

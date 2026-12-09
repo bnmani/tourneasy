@@ -45,6 +45,8 @@ export function FormSuccess({ children }: { children: ReactNode }) {
 }
 
 type FieldProps = {
+  /** Only needed when one page has the same field name twice. */
+  id?: string;
   name: string;
   label: string;
   state: FormState;
@@ -58,10 +60,10 @@ type FieldProps = {
 };
 
 /** Label + control + hint + error, wired up with aria-describedby for screen readers. */
-export function Field({ name, label, state, hint, required, children }: FieldProps) {
+export function Field({ name, label, state, hint, required, children, ...rest }: FieldProps) {
   const t = useTranslations('Errors');
   const tc = useTranslations('Common');
-  const id = `field-${name}`;
+  const id = rest.id ?? `field-${name}`;
   const error = state.fields?.[name];
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null]
     .filter(Boolean)

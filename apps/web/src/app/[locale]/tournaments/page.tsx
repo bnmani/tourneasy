@@ -151,7 +151,7 @@ export default async function TournamentsPage({
             {t('empty')}
           </p>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {result.data.map((tournament) => (
               <li key={tournament.slug}>
                 <TournamentCard tournament={tournament} locale={locale} heading="h2" />

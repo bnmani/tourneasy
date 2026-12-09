@@ -70,7 +70,7 @@ export default async function PaymentSettingsPage({ params, searchParams }: Prop
             })}
           </p>
         )}
-        <p className="text-muted-foreground">{tp('webhookUrl', { url: webhookUrl })}</p>
+        <p className="break-all text-muted-foreground">{tp('webhookUrl', { url: webhookUrl })}</p>
       </section>
 
       <section className="space-y-4 rounded-lg border bg-card p-4 sm:p-6">

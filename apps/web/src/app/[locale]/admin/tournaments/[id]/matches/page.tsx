@@ -78,7 +78,7 @@ export default async function DeskPage({ params, searchParams }: Props) {
     },
   );
   if (!desk) notFound();
-  const events = await drawOverview(actor, id);
+  const events = await drawOverview(actor, id, locale);
   const stages = await Promise.all(
     events
       .filter((e) => e.status === 'PUBLISHED')
@@ -380,8 +380,8 @@ export default async function DeskPage({ params, searchParams }: Props) {
                               })}
                             </p>
                           )}
-                          {/* Court (D128) on the left, Save on the right, on one line. Save submits the score grid above. */}
-                          <div className="flex items-end justify-between gap-2">
+                          {/* Court (D128) on the left, Save on the right; Save wraps on narrow phones. It submits the score grid above. */}
+                          <div className="flex flex-wrap items-end justify-between gap-2 [&>*:last-child]:ml-auto">
                             {item.status === 'SCHEDULED' ? (
                               <QuickPlaceAction
                                 courts={courts.map((c) => ({

@@ -34,7 +34,7 @@ export default async function EventDrawPage({ params, searchParams }: Props) {
   const locale = await pageLocale(params);
   const { id, eventId } = await params;
   const actor = await requirePortal(locale);
-  const setup = await getDrawSetup(actor, eventId).catch((e) => {
+  const setup = await getDrawSetup(actor, eventId, locale).catch((e) => {
     if (isAppError(e) && e.code === 'notFound') return null;
     throw e;
   });

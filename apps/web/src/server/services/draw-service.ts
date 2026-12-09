@@ -173,7 +173,7 @@ async function eventDraws(eventId: string, published = false) {
 export type EventDraw = Awaited<ReturnType<typeof eventDraws>>[number];
 
 /** Organiser page: entries with seeds and suggestion, and the current draw (draft or published). */
-export async function getDrawSetup(actor: Actor, eventId: string) {
+export async function getDrawSetup(actor: Actor, eventId: string, locale = actor.locale) {
   const event = await loadEvent(eventId);
   await assertCanManageTournament(actor, event.tournamentId);
   const [entries, draws] = await Promise.all([drawEntries(event), eventDraws(eventId)]);
@@ -183,7 +183,7 @@ export async function getDrawSetup(actor: Actor, eventId: string) {
   return {
     event: {
       id: event.id,
-      label: eventText(event, actor.locale),
+      label: eventText(event, locale),
       drawType: event.drawType,
       groupSize: event.groupSize,
       advancePerGroup: event.advancePerGroup,
@@ -698,7 +698,7 @@ export async function deleteDraft(actor: Actor, eventId: string, meta: RequestMe
 }
 
 /** Organiser overview: per event its number of entries and draw status. */
-export async function drawOverview(actor: Actor, tournamentId: string) {
+export async function drawOverview(actor: Actor, tournamentId: string, locale = actor.locale) {
   await assertCanManageTournament(actor, tournamentId);
   const events = await prisma.tournamentEvent.findMany({
     where: { tournamentId, deletedAt: null },
@@ -716,7 +716,7 @@ export async function drawOverview(actor: Actor, tournamentId: string) {
   });
   return events.map((e) => ({
     id: e.id,
-    label: eventText(e, actor.locale),
+    label: eventText(e, locale),
     drawType: e.drawType,
     entries: e._count.registrations,
     status:

@@ -264,10 +264,10 @@ async function MySchedule({
   locale: AppLocale;
 }) {
   const [mine, followed] = await Promise.all([
-    myMatches(actor).then((all) =>
+    myMatches(actor, locale).then((all) =>
       all.filter((m) => !['COMPLETED', 'WALKOVER', 'RETIRED'].includes(m.status)),
     ),
-    followedMatches(actor),
+    followedMatches(actor, locale),
   ]);
   const t = await getTranslations('Dashboard');
   return (

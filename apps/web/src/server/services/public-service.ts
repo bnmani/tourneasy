@@ -510,7 +510,7 @@ export async function upcomingMatchesOf(memberNumber: string, locale: 'nl' | 'en
 }
 
 /** Coming matches of the players I follow (still public), per player, for my dashboard (D81). */
-export async function followedMatches(actor: Actor) {
+export async function followedMatches(actor: Actor, locale = actor.locale) {
   const rows = await prisma.playerFollow.findMany({
     where: { followerUserId: actor.userId, followed: publicPlayerWhere() },
     take: 200,
@@ -519,7 +519,7 @@ export async function followedMatches(actor: Actor) {
   const players = rows.map((r) => r.followed);
   const matches = await matchesOfPlayers(
     players.map((p) => p.id),
-    actor.locale,
+    locale,
     { upcoming: true },
   );
   return players

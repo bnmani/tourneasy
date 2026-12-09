@@ -16,13 +16,20 @@ export default async function ProfilePage({ params }: LocaleParams) {
   const actor = await requireActor(locale, `/${locale}/account/profile`);
   const [account, options] = await Promise.all([getMyAccount(actor), getProfileOptions()]);
   const t = await getTranslations('Profile');
+  const te = await getTranslations('Errors');
   return (
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{t('title')}</h1>
-        <p className="mt-1 text-muted-foreground">{t('intro')}</p>
+        {account.profile && <p className="mt-1 text-muted-foreground">{t('intro')}</p>}
       </header>
-      {account.profile && <ProfileForm account={account} options={options} />}
+      {account.profile ? (
+        <ProfileForm account={account} options={options} />
+      ) : (
+        <p className="rounded-lg border bg-card p-6 text-muted-foreground">
+          {te('noPlayerProfile')}
+        </p>
+      )}
     </div>
   );
 }

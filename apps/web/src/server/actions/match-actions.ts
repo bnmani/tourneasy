@@ -229,14 +229,17 @@ export async function knockoutStageAction(
 
 // ── Instant desk buttons (D74): no redirect, the page refreshes its data itself ──────
 
-export type QuickResult = { ok: true } | { ok: false; error: string };
+export type QuickResult = { ok: true } | { ok: false; error: string; game?: string };
 
 async function quick(work: () => Promise<unknown>): Promise<QuickResult> {
   try {
     await work();
   } catch (error) {
     if (!isAppError(error)) console.error('[desk action] failed', error);
-    return { ok: false, error: isAppError(error) ? error.code : 'unexpected' };
+    if (!isAppError(error)) return { ok: false, error: 'unexpected' };
+    // A refused score names its own message and the game it is about.
+    const fields = error.details.fields as Record<string, string> | undefined;
+    return { ok: false, error: fields?.games ?? error.code, game: fields?.game };
   }
   revalidatePath('/', 'layout');
   return { ok: true };

@@ -29,7 +29,7 @@ export default async function DrawsOverviewPage({ params }: Props) {
     throw e;
   });
   if (!tournament) notFound();
-  const events = await drawOverview(actor, id);
+  const events = await drawOverview(actor, id, locale);
   const t = await getTranslations('Admin');
   const tf = await getTranslations('DrawTypes');
   return (

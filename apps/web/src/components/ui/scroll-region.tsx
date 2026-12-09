@@ -19,7 +19,8 @@ export function ScrollRegion({
       aria-label={label}
       tabIndex={0}
       className={cn(
-        'overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        // relative: keeps visually hidden text inside, or it stretches the whole page.
+        'relative overflow-x-auto rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         className,
       )}
     >

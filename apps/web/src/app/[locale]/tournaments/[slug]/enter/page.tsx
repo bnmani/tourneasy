@@ -34,7 +34,16 @@ export default async function EnterPage({ params }: Props) {
     if (isAppError(error) && error.code === 'notFound') notFound();
     if (isAppError(error) && error.code === 'noPlayerProfile') {
       const te = await getTranslations('Errors');
-      return <p className="mx-auto max-w-2xl px-4 py-16">{te('noPlayerProfile')}</p>;
+      const t = await getTranslations('Entry');
+      return (
+        <div className="mx-auto max-w-2xl space-y-4 px-4 py-16">
+          <h1 className="text-2xl font-bold tracking-tight">{t('title')}</h1>
+          <p className="text-muted-foreground">{te('noPlayerProfile')}</p>
+          <Link href={`/tournaments/${slug}`} className="text-sm font-semibold underline">
+            ← {t('back')}
+          </Link>
+        </div>
+      );
     }
     throw error;
   }
