@@ -16,7 +16,7 @@ export default function ForgotPasswordScreen() {
   const [error, setError] = useState<string | null>(null);
   const valid = /\S+@\S+\.\S+/.test(email);
 
-  // Asks the website to email a reset link. The server answers 202 when it sent one.
+  // Asks the website to email a reset link. The server answers 202 whether or not an account exists, so the screen says the same either way.
   async function send() {
     Keyboard.dismiss();
     setBusy(true);
@@ -58,7 +58,9 @@ export default function ForgotPasswordScreen() {
         </Hint>
         {sent ? (
           <Text style={{ color: colors.fg, fontSize: 15, lineHeight: 22 }}>
-            {t('We sent a link to set a new password. Check your email.')}
+            {t(
+              'If an account exists for this email address, we sent a link to set a new password. Check your email, and your spam folder.',
+            )}
           </Text>
         ) : null}
         {error ? (

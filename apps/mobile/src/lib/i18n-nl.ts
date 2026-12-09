@@ -73,8 +73,8 @@ export const nl: Record<string, string> = {
     'Vul het e-mailadres van je account in. We sturen een link om een nieuw wachtwoord in te stellen. De link opent de Tourneasy-website om het af te ronden.',
   'You can request a link up to 5 times an hour from one internet connection.':
     'Je kunt per uur maximaal 5 keer een link aanvragen vanaf één internetverbinding.',
-  'If an account exists for this email, we sent a link.':
-    'Als er een account bij dit e-mailadres hoort, hebben we een link gestuurd.',
+  'If an account exists for this email address, we sent a link to set a new password. Check your email, and your spam folder.':
+    'Als er een account bestaat met dit e-mailadres, hebben we een link gestuurd om een nieuw wachtwoord in te stellen. Kijk in je inbox en je spammap.',
   'Send reset link': 'Stuur herstellink',
 
   // Verify email
@@ -431,8 +431,6 @@ export const nl: Record<string, string> = {
     'We konden die partner niet vinden. Controleer het lidnummer of e-mailadres.',
   'We send your partner an invitation to confirm.':
     'We sturen je partner een uitnodiging om te bevestigen.',
-  'We sent a link to set a new password. Check your email.':
-    'We hebben een link gestuurd om een nieuw wachtwoord in te stellen. Kijk in je e-mail.',
   'When a player you follow goes on court.': 'Als een speler die je volgt de baan op gaat.',
   'When your match goes on court, and when your schedule is out or changes.':
     'Als je wedstrijd begint, en als je schema verschijnt of verandert.',
