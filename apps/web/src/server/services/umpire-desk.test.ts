@@ -349,6 +349,10 @@ describe('desk alerts', () => {
 
   it('ASSIGN_RESERVE refuses a reserve who already holds another court, and changes nothing', async () => {
     const s = await alertSetup();
+    await prisma.venue.update({
+      where: { id: s.court2.venueId },
+      data: { numberOfCourts: 3 },
+    });
     const court3 = await prisma.court.create({
       data: { venueId: s.court2.venueId, number: 3 },
     });

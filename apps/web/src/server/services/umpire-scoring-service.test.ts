@@ -108,6 +108,34 @@ const point = (side: 'A' | 'B', at = ++seq) => ({
 const undo = (at = ++seq) => ({ id: randomUUID(), seq: at, kind: 'UNDO' as const });
 
 describe('court holds', () => {
+  it('lists and lets umpires claim only the courts of the tournament', async () => {
+    const s = await setup();
+    const { venueId } = await prisma.tournament.findUniqueOrThrow({
+      where: { id: s.tournament.id },
+    });
+    // A leftover court above the venue's two, as after an import or a lowered court count.
+    const extra = await prisma.court.create({ data: { venueId: venueId!, number: 3 } });
+    const numbers = async () => (await listCourts(s.tournament.id, s.anna.id)).map((c) => c.number);
+
+    expect(await numbers()).toEqual([1, 2]);
+    await expect(claimCourt(s.anna.id, extra.id)).rejects.toMatchObject({ code: 'notFound' });
+
+    // The tournament's own number of courts wins over the venue's.
+    await prisma.tournament.update({
+      where: { id: s.tournament.id },
+      data: { courtsAvailable: 1 },
+    });
+    expect(await numbers()).toEqual([1]);
+    await expect(claimCourt(s.anna.id, s.court2.id)).rejects.toMatchObject({ code: 'notFound' });
+
+    // More than the venue's number: the missing court rows are made.
+    await prisma.tournament.update({
+      where: { id: s.tournament.id },
+      data: { courtsAvailable: 4 },
+    });
+    expect(await numbers()).toEqual([1, 2, 3, 4]);
+  });
+
   it('second umpire on a held court gets 409', async () => {
     const s = await setup();
     await claimCourt(s.anna.id, s.court1.id);
