@@ -9,6 +9,7 @@ import { loadMatchState } from '@/lib/match-state';
 import { finishMatch, isUnauthorized } from '@/lib/umpire-api';
 import { useMatchSync } from '@/lib/use-match-sync';
 import { useUmpireAuth } from '@/lib/use-umpire-auth';
+import { useSideName } from '@/lib/use-side-name';
 
 type Params = { matchId: string; courtNumber?: string; matchNumber?: string; round?: string };
 
@@ -18,6 +19,7 @@ export default function FinishScreen() {
   const p = usePalette();
   const params = useLocalSearchParams<Params>();
   const matchId = params.matchId;
+  const sideName = useSideName(matchId);
   const { token, toSignIn } = useUmpireAuth();
   const sync = useMatchSync(matchId, token, toSignIn);
   const [busy, setBusy] = useState(false);
@@ -77,7 +79,7 @@ export default function FinishScreen() {
         {(['A', 'B'] as const).map((side, row) => (
           <View key={side} style={styles.line}>
             <View style={styles.flex}>
-              <UText bold>{t('Side {side}', { side })}</UText>
+              <UText bold>{sideName(side)}</UText>
             </View>
             {games.map((g, i) => (
               <UText key={i} bold={g[row] > g[1 - row]}>

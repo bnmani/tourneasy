@@ -595,8 +595,6 @@ export const nl: Record<string, string> = {
   'Your match': 'Jouw wedstrijd',
   'Only the match the desk put on your court is shown.':
     'Alleen de wedstrijd die de tafel op jouw baan heeft gezet wordt getoond.',
-  'Players are announced by the desk. Score the sides as side A and side B.':
-    'De spelers worden door de tafel omgeroepen. Score de kanten als kant A en kant B.',
   'Continue scoring': 'Verder met scoren',
   'Start match': 'Start wedstrijd',
   'This match is waiting for the desk to start it.': 'Deze wedstrijd wacht tot de tafel hem start.',

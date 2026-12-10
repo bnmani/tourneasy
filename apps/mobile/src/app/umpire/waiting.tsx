@@ -3,6 +3,7 @@ import { View, StyleSheet, Text } from 'react-native';
 
 import { UButton, UCard, UPill, UScreen, UText, usePalette } from '@/components/umpire-ui';
 import { useT } from '@/lib/i18n';
+import { useSideName } from '@/lib/use-side-name';
 import { font } from '@/theme';
 
 function parseGames(raw: string | undefined): [number, number][] {
@@ -19,10 +20,12 @@ export default function WaitingScreen() {
   const t = useT();
   const p = usePalette();
   const params = useLocalSearchParams<{
+    matchId?: string;
     matchNumber?: string;
     courtNumber?: string;
     games?: string;
   }>();
+  const sideName = useSideName(params.matchId ?? '');
   const games = parseGames(params.games);
   return (
     <UScreen>
@@ -38,9 +41,11 @@ export default function WaitingScreen() {
         </UText>
         {(['A', 'B'] as const).map((side, row) => (
           <View key={side} style={styles.line}>
-            <UText bold={games.filter((g) => g[row] > g[1 - row]).length > games.length / 2}>
-              {t('Side {side}', { side })}
-            </UText>
+            <View style={styles.name}>
+              <UText bold={games.filter((g) => g[row] > g[1 - row]).length > games.length / 2}>
+                {sideName(side)}
+              </UText>
+            </View>
             <UText>{games.map((g) => g[row]).join(' · ')}</UText>
           </View>
         ))}
@@ -69,6 +74,7 @@ const styles = StyleSheet.create({
   },
   tick: { fontSize: 30, fontFamily: font.bold },
   title: { fontSize: 24, fontFamily: font.display, textAlign: 'center' },
-  line: { flexDirection: 'row', justifyContent: 'space-between' },
+  line: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
+  name: { flex: 1 },
   bottom: { marginTop: 'auto' },
 });

@@ -28,16 +28,32 @@ export type CourtItem = {
   name: string | null;
   status: 'FREE' | 'HELD' | 'HELD_BY_ME';
   holderName: string | null;
-  /** The court's current match; the website sends no player names to the phone. */
-  match: { id: string; status: string; round: number; matchNumber: number } | null;
+  /** The court's current match; a side's name is null when its players aren't known. */
+  match: {
+    id: string;
+    status: string;
+    round: number;
+    matchNumber: number;
+    sideA?: string | null;
+    sideB?: string | null;
+  } | null;
 };
 
 export type TakeoverCreated = { id: string; courtId: string; status: string; expiresAt: string };
 
 const base = '/umpire';
 
+/** Player names by match, as last seen on the court list, for the screens that follow it. */
+const sides = new Map<string, { A?: string | null; B?: string | null }>();
+
+export const sideNames = (matchId: string) => sides.get(matchId) ?? {};
+
 export const fetchCourts = (token: string) =>
-  umpireGet<{ courts: CourtItem[] }>(`${base}/courts`, token).then((r) => r.courts);
+  umpireGet<{ courts: CourtItem[] }>(`${base}/courts`, token).then((r) => {
+    for (const { match } of r.courts)
+      if (match) sides.set(match.id, { A: match.sideA, B: match.sideB });
+    return r.courts;
+  });
 
 export const claimCourt = (token: string, courtId: string) =>
   umpirePost<{ ok: true }>(`${base}/courts/${courtId}/claim`, {}, token);

@@ -19,6 +19,7 @@ import { recordTap } from '@/lib/seq';
 import { useMatchSync } from '@/lib/use-match-sync';
 import { isUnauthorized } from '@/lib/umpire-api';
 import { useUmpireAuth } from '@/lib/use-umpire-auth';
+import { useSideName } from '@/lib/use-side-name';
 import { font } from '@/theme';
 
 type Params = { matchId: string; courtNumber?: string; matchNumber?: string; round?: string };
@@ -28,6 +29,7 @@ export default function ScoringScreen() {
   const p = usePalette();
   const params = useLocalSearchParams<Params>();
   const matchId = params.matchId;
+  const sideName = useSideName(matchId);
   const { token, toSignIn } = useUmpireAuth();
   const sync = useMatchSync(matchId, token, toSignIn);
   const [noted, setNoted] = useState(false);
@@ -86,7 +88,7 @@ export default function ScoringScreen() {
     return (
       <View style={styles.sideRow}>
         <View style={styles.flex}>
-          <UText bold>{t('Side {side}', { side })}</UText>
+          <UText bold>{sideName(side)}</UText>
           {serving === side ? (
             <UText muted size={12} bold>
               {`● ${t('serving')}`}
@@ -249,7 +251,7 @@ export default function ScoringScreen() {
               pressed && styles.pressed,
             ]}
           >
-            <Text style={[styles.tapName, { color: p.fg }]}>{t('Side {side}', { side })}</Text>
+            <Text style={[styles.tapName, { color: p.fg }]}>{sideName(side)}</Text>
             <Text style={[styles.tapPlus, { color: p.fg }]}>+1</Text>
             <Text style={{ color: p.accent, fontSize: 12 }}>
               {`${current[side === 'A' ? 0 : 1]}`}

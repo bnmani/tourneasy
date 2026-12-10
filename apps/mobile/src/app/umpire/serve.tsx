@@ -6,6 +6,7 @@ import { UButton, UCard, UHeader, UScreen, UText, usePalette } from '@/component
 import { useT } from '@/lib/i18n';
 import { isUnauthorized, startMatch } from '@/lib/umpire-api';
 import { useUmpireAuth } from '@/lib/use-umpire-auth';
+import { useSideName } from '@/lib/use-side-name';
 
 type Params = { matchId: string; courtNumber?: string; matchNumber?: string; round?: string };
 
@@ -14,6 +15,7 @@ export default function ServeScreen() {
   const t = useT();
   const p = usePalette();
   const params = useLocalSearchParams<Params>();
+  const sideName = useSideName(params.matchId);
   const { token, toSignIn } = useUmpireAuth();
   const [serving, setServing] = useState<'A' | 'B'>('A');
   const [busy, setBusy] = useState(false);
@@ -58,7 +60,7 @@ export default function ServeScreen() {
                 {selected ? t('SERVES FIRST') : t('RECEIVES FIRST')}
               </UText>
               <UText bold size={18}>
-                {t('Side {side}', { side })}
+                {sideName(side)}
               </UText>
             </View>
             <View style={[styles.radio, { borderColor: p.accent }]}>

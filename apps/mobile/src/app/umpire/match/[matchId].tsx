@@ -15,6 +15,7 @@ import { useT } from '@/lib/i18n';
 import { loadMatchState, type MatchState } from '@/lib/match-state';
 import { isUnauthorized, releaseCourt } from '@/lib/umpire-api';
 import { useUmpireAuth } from '@/lib/use-umpire-auth';
+import { useSideName } from '@/lib/use-side-name';
 
 type Params = {
   matchId: string;
@@ -29,6 +30,7 @@ type Params = {
 export default function MatchScreen() {
   const t = useT();
   const params = useLocalSearchParams<Params>();
+  const sideName = useSideName(params.matchId);
   const { token, toSignIn } = useUmpireAuth();
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,8 +97,14 @@ export default function MatchScreen() {
             </UText>
           </View>
         </View>
-        <UText muted size={13}>
-          {t('Players are announced by the desk. Score the sides as side A and side B.')}
+        <UText bold size={16}>
+          {sideName('A')}
+        </UText>
+        <UText muted size={12}>
+          {t('vs')}
+        </UText>
+        <UText bold size={16}>
+          {sideName('B')}
         </UText>
       </UCard>
       {waitingForDesk ? (
