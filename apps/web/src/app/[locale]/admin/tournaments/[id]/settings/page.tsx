@@ -309,6 +309,7 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
           whatsappUrl: tournament.whatsappUrl ?? '',
           descriptionNl: description?.nl ?? '',
           descriptionEn: description?.en ?? '',
+          onlinePayment: tournament.onlinePayment ? 'on' : 'off',
           partnerPaymentMode:
             tournament.partnerPaymentMode === 'INITIATOR_PAYS_ALL'
               ? 'INITIATOR_PAYS_ALL'

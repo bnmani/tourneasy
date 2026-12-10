@@ -257,6 +257,11 @@ export const tournamentSchema = z
     ),
     descriptionNl: optionalText(5000),
     descriptionEn: optionalText(5000),
+    /** "off": the organiser collects the entry fees; nothing is paid on the site. */
+    onlinePayment: z
+      .enum(['on', 'off'])
+      .default('on')
+      .transform((v) => v === 'on'),
     partnerPaymentMode: z.enum(PARTNER_PAYMENT_MODES).default('EACH_PAYS_OWN_SHARE'),
     refundPolicy: z.enum(REFUND_POLICIES).default('ADMIN_APPROVAL'),
     refundPercent: z.coerce
