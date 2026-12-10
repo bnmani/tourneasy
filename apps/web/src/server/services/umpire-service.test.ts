@@ -384,12 +384,12 @@ describe('umpire profiles and sign-in', () => {
     const { admin, t, row: anna } = await setup();
     const court = await prisma.court.create({ data: { venueId: t.venueId!, number: 1 } });
     // The revoke lands between the claim's first check and its transaction.
-    const findFirst = prisma.court.findFirst.bind(prisma.court);
-    const spy = vi.spyOn(prisma.court, 'findFirst').mockImplementationOnce((async (
-      args: Parameters<typeof findFirst>[0],
+    const findMany = prisma.court.findMany.bind(prisma.court);
+    const spy = vi.spyOn(prisma.court, 'findMany').mockImplementationOnce((async (
+      args: Parameters<typeof findMany>[0],
     ) => {
       await revokeUmpire(admin, anna.id, meta);
-      return findFirst(args);
+      return findMany(args);
     }) as never);
     try {
       await expect(claimCourt(anna.id, court.id)).rejects.toMatchObject({ code: 'unauthorized' });

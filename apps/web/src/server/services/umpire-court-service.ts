@@ -6,6 +6,7 @@ import { Prisma, prisma } from '@tourneasy/db';
 import { armTakeoverSweep } from '../jobs/takeover-sweep';
 import { AppError } from '../lib/errors';
 import { fullName } from './registration-service';
+import { tournamentCourts } from './schedule-service';
 
 /** The umpire if their profile still works (not revoked, not expired); otherwise unauthorized. */
 export async function activeUmpire(umpireId: string, db: Prisma.TransactionClient = prisma) {
@@ -44,12 +45,9 @@ export async function assertNoOtherHold(
  */
 export async function claimCourt(umpireId: string, courtId: string): Promise<void> {
   const umpire = await activeUmpire(umpireId);
-  // The court must belong to the venue of the umpire's tournament.
-  const court = await prisma.court.findFirst({
-    where: { id: courtId, venue: { tournaments: { some: { id: umpire.tournamentId } } } },
-    select: { id: true },
-  });
-  if (!court) throw new AppError('notFound');
+  // The court must be one the umpire's tournament plays on.
+  const courts = await tournamentCourts(umpire.tournamentId);
+  if (!courts.some((c) => c.id === courtId)) throw new AppError('notFound');
   await prisma.$transaction(async (tx) => {
     await assertNoOtherHold(tx, umpireId, courtId);
     // ON CONFLICT DO NOTHING: a court someone else got first is read back, not an error.
@@ -148,13 +146,9 @@ const CURRENT = ['CALLED', 'IN_PROGRESS', 'AWAITING_DESK'] as const;
 export async function listCourts(tournamentId: string, umpireId: string): Promise<CourtListItem[]> {
   const umpire = await activeUmpire(umpireId);
   if (umpire.tournamentId !== tournamentId) throw new AppError('notFound');
-  const tournament = await prisma.tournament.findUnique({
-    where: { id: tournamentId },
-    select: { venueId: true },
-  });
-  if (!tournament?.venueId) return [];
+  const own = await tournamentCourts(tournamentId);
   const courts = await prisma.court.findMany({
-    where: { venueId: tournament.venueId },
+    where: { id: { in: own.map((c) => c.id) } },
     orderBy: { number: 'asc' },
     select: {
       id: true,

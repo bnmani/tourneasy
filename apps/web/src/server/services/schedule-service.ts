@@ -202,11 +202,19 @@ async function ensureCourts(tx: Tx | typeof prisma, t: TournamentRow) {
   return find();
 }
 
+/**
+ * The courts a tournament plays on: numbers 1 up to its own court count, or else the venue's.
+ * A venue can have court rows above that number, so never list a venue's courts directly.
+ */
+export async function tournamentCourts(tournamentId: string) {
+  const t = await loadTournament(tournamentId);
+  return t.venue ? ensureCourts(prisma, t) : [];
+}
+
 /** The tournament's courts, for the match desk (D126). */
 export async function deskCourts(actor: Actor, tournamentId: string) {
   await assertCanManageTournament(actor, tournamentId);
-  const t = await loadTournament(tournamentId);
-  return t.venue ? ensureCourts(prisma, t) : [];
+  return tournamentCourts(tournamentId);
 }
 
 /** Playing days in UTC: each tournament day from the start time to the end time (Dutch time). */
