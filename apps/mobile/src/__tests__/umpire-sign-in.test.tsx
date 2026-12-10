@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 
 import SignInScreen from '@/app/umpire/sign-in';
 import { apiPost } from '@/lib/api';
@@ -44,6 +44,22 @@ function renderSignIn() {
 }
 
 describe('umpire sign-in', () => {
+  it('lays the keypad out as four rows of three on any phone width', () => {
+    renderSignIn();
+    const rows = screen.getAllByTestId('keypad-row');
+    const labels = rows.map((row) =>
+      within(row)
+        .getAllByRole('button')
+        .map((key) => key.props.accessibilityLabel),
+    );
+    expect(labels).toEqual([
+      ['1', '2', '3'],
+      ['4', '5', '6'],
+      ['7', '8', '9'],
+      ['Clear', '0', 'Delete'],
+    ]);
+  });
+
   it('keeps Sign in disabled until the PIN has 6 digits', () => {
     renderSignIn();
     expect(screen.getByLabelText('Sign in').props.accessibilityState.disabled).toBe(true);
