@@ -79,16 +79,19 @@ export function WalkoverOrRetirement({
                   {t('confirm')}
                 </Button>
               ) : (
-                <Button
-                  type="submit"
-                  size="sm"
-                  name="winner"
-                  value={winner}
-                  form={scoreFormId}
-                  formAction={retire}
-                >
-                  {t('confirm')}
-                </Button>
+                <>
+                  {/* A field, not the button's value: React drops that on a button with its own action. */}
+                  <input type="hidden" name="winner" value={winner} form={scoreFormId} />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    form={scoreFormId}
+                    formAction={retire}
+                    data-own-action
+                  >
+                    {t('confirm')}
+                  </Button>
+                </>
               )}
               <Button type="button" size="sm" variant="outline" onClick={() => setWinner(null)}>
                 {t('cancel')}

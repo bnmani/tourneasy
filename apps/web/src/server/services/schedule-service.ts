@@ -413,8 +413,10 @@ async function matchTournament(matchId: string) {
   return { ...m, tournamentId: m.draw.event.tournamentId };
 }
 
-/** Puts a match on a court at a time (by hand). Refused when the court is taken then. */
-/** Like moveMatch, but does nothing when the match already has this court and time. */
+/**
+ * The desk's "On court": like moveMatch, but the court as it is now wins over the plan (see
+ * fitSlot). Does nothing when the match already has this court and time.
+ */
 export async function placeMatch(actor: Actor, matchId: string, input: unknown, meta: RequestMeta) {
   const { courtId, startsAt } = parseInput(moveSchema, input);
   const slot = await prisma.courtSlot.findUnique({
@@ -427,10 +429,40 @@ export async function placeMatch(actor: Actor, matchId: string, input: unknown, 
     await assertCan(actor, m.tournamentId, 'draws');
     return;
   }
-  await moveMatch(actor, matchId, input, meta);
+  await moveMatch(actor, matchId, input, meta, { fit: true });
 }
 
-export async function moveMatch(actor: Actor, matchId: string, input: unknown, meta: RequestMeta) {
+/**
+ * Makes room for a match that goes on court now. Refused only while another match is on that
+ * court. A planned time that has already begun there (late, or finished early) is cut off at
+ * `start`; the new time ends where the next planned one begins.
+ */
+async function fitSlot(tx: Tx, matchId: string, courtId: string, start: Date, end: Date) {
+  const others = await tx.courtSlot.findMany({
+    where: {
+      courtId,
+      matchId: { not: matchId },
+      startsAt: { lt: end },
+      endsAt: { gt: start },
+    },
+    orderBy: { startsAt: 'asc' },
+    select: { id: true, startsAt: true, match: { select: { status: true } } },
+  });
+  if (others.some((o) => o.match?.status === 'IN_PROGRESS' || o.match?.status === 'CALLED'))
+    throw new AppError('courtInUse');
+  for (const o of others.filter((o) => o.startsAt < start))
+    await tx.courtSlot.update({ where: { id: o.id }, data: { endsAt: start } });
+  return others.find((o) => o.startsAt > start)?.startsAt ?? end;
+}
+
+/** Puts a match on a court at a time (by hand). Refused when the court is taken then. */
+export async function moveMatch(
+  actor: Actor,
+  matchId: string,
+  input: unknown,
+  meta: RequestMeta,
+  { fit = false } = {},
+) {
   const m = await matchTournament(matchId);
   await assertCan(actor, m.tournamentId, 'draws');
   const { courtId, startsAt } = parseInput(moveSchema, input);
@@ -445,16 +477,17 @@ export async function moveMatch(actor: Actor, matchId: string, input: unknown, m
   try {
     await prisma.$transaction(async (tx) => {
       await clearOrphanSlots(tx, t.id);
+      const endsAt = fit ? await fitSlot(tx, matchId, courtId, start, end) : end;
       // Update in place, so a moved match counts as "changed" rather than "new".
       await tx.courtSlot.upsert({
         where: { matchId },
-        update: { courtId, startsAt: start, endsAt: end },
+        update: { courtId, startsAt: start, endsAt },
         create: {
           tournamentId: t.id,
           courtId,
           matchId,
           startsAt: start,
-          endsAt: end,
+          endsAt,
           isPublished: !!t.schedulePublishedAt,
         },
       });

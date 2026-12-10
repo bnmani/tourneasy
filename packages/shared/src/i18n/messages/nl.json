@@ -1075,8 +1075,6 @@
       "umpireRevoked": "De scheidsrechter is ingetrokken.",
       "logoSaved": "Logo opgeslagen.",
       "logoRemoved": "Logo verwijderd.",
-      "sponsorAdded": "Sponsor toegevoegd.",
-      "sponsorRemoved": "Sponsor verwijderd.",
       "invited": "{sent, plural, =0 {Geen uitnodigingen verstuurd} one {# uitnodiging verstuurd} other {# uitnodigingen verstuurd}}{skipped, plural, =0 {.} other {; # overgeslagen (al een account, geen e-mailadres, of in de laatste 10 minuten uitgenodigd).}}",
       "packageRequested": "Aanvraag ontvangen. Je krijgt een factuur; het pakket geldt zodra die betaald is.",
       "packagePaid": "Betaling ontvangen. Het pakket geldt nu.",

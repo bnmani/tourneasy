@@ -19,6 +19,7 @@ import {
   deskMatches,
   getSchedule,
   moveMatch,
+  placeMatch,
   myMatches,
   proposeTournamentSchedule,
   publicSchedule,
@@ -730,6 +731,68 @@ describe('on court (D116)', () => {
     expect((await deskMatches(actor, t.id, 'now')).busyCourts).not.toContain(
       first.slot!.court.number,
     );
+  });
+});
+
+describe('putting a match on a free court at the desk', () => {
+  /** Dutch wall time "2027-03-13T10:14" (winter time, UTC+1). */
+  const dutch = (d: Date) => new Date(d.getTime() + 3_600_000).toISOString().slice(0, 16);
+  const at = (time: string) => new Date(`2027-03-13T${time}:00Z`);
+
+  async function planned() {
+    const actor = await admin();
+    const { t, event } = await setup('ROUND_ROBIN', 4);
+    await generateDraw(actor, event.id, meta, seededRng(1));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    const [first, second] = await prisma.match.findMany({
+      where: { draw: { eventId: event.id } },
+      orderBy: { matchNumber: 'asc' },
+      take: 2,
+    });
+    const courtId = (await prisma.courtSlot.findUniqueOrThrow({ where: { matchId: first!.id } }))
+      .courtId;
+    await prisma.courtSlot.deleteMany({ where: { tournamentId: t.id } });
+    const book = (matchId: string, from: string, to: string) =>
+      prisma.courtSlot.create({
+        data: { tournamentId: t.id, courtId, matchId, startsAt: at(from), endsAt: at(to) },
+      });
+    const slotOf = (matchId: string) => prisma.courtSlot.findUniqueOrThrow({ where: { matchId } });
+    return { actor, first: first!, second: second!, courtId, book, slotOf };
+  }
+
+  it('starts a late match although the next one is planned before it can finish', async () => {
+    const { actor, first, second, courtId, book, slotOf } = await planned();
+    await book(first.id, '09:10', '09:40');
+    await book(second.id, '09:40', '09:55');
+
+    await placeMatch(actor, first.id, { courtId, startsAt: dutch(at('09:14')) }, meta);
+    await startMatch(actor, first.id, meta);
+
+    expect(await slotOf(first.id)).toMatchObject({ startsAt: at('09:14'), endsAt: at('09:40') });
+    expect(await slotOf(second.id)).toMatchObject({ startsAt: at('09:40'), endsAt: at('09:55') });
+  });
+
+  it('takes a court whose planned match has not started yet', async () => {
+    const { actor, first, second, courtId, book, slotOf } = await planned();
+    await book(second.id, '09:00', '09:30');
+
+    await placeMatch(actor, first.id, { courtId, startsAt: dutch(at('09:14')) }, meta);
+    await startMatch(actor, first.id, meta);
+
+    expect(await slotOf(second.id)).toMatchObject({ startsAt: at('09:00'), endsAt: at('09:14') });
+    expect(await slotOf(first.id)).toMatchObject({ courtId, startsAt: at('09:14') });
+  });
+
+  it('still refuses a court with a match on it, and leaves the plan alone', async () => {
+    const { actor, first, second, courtId, book, slotOf } = await planned();
+    await book(second.id, '09:00', '09:30');
+    await startMatch(actor, second.id, meta);
+
+    await expect(
+      placeMatch(actor, first.id, { courtId, startsAt: dutch(at('09:14')) }, meta),
+    ).rejects.toMatchObject({ code: 'courtInUse' });
+    expect(await slotOf(second.id)).toMatchObject({ endsAt: at('09:30') });
   });
 });
 
