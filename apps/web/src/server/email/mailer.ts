@@ -8,6 +8,7 @@ export type OutgoingMail = {
   subject: string;
   text: string;
   html: string;
+  replyTo?: string;
   headers?: Record<string, string>;
 };
 

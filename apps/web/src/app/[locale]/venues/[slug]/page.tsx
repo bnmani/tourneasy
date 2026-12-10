@@ -83,7 +83,7 @@ export default async function VenuePage({ params }: Props) {
             {tournaments.length === 0 ? (
               <p className="mt-3 text-muted-foreground">{t('noUpcoming')}</p>
             ) : (
-              <ul className="mt-4 grid gap-4 sm:grid-cols-2">
+              <ul className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {tournaments.map((tournament) => (
                   <li key={tournament.slug}>
                     <TournamentCard tournament={tournament} locale={locale} />

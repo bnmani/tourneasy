@@ -1,4 +1,5 @@
 import { formatDate, formatTime, utcToAmsterdamLocal } from '@tourneasy/shared';
+import type { AppLocale } from '@tourneasy/shared/i18n';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
@@ -18,6 +19,16 @@ import {
 } from '@/server/actions/match-actions';
 import { requirePortal } from '@/server/auth/web';
 import { isAppError } from '@/server/lib/errors';
+import { Suspense } from 'react';
+import { SwapMatch, SwapOptionsProvider } from '@/components/admin/swap-match';
+import { ExpectedKnockoutList } from '@/components/matches/expected-knockout';
+import { NowButton, QuickButton } from '@/components/desk/quick-buttons';
+import { quickExpectedKnockoutAction } from '@/server/actions/match-actions';
+import {
+  expectedKnockout,
+  hybridDraws,
+  isExpectedKnockoutOn,
+} from '@/server/services/expected-knockout-service';
 import { getSchedule } from '@/server/services/schedule-service';
 
 type Props = { params: Promise<{ locale: string; id: string }>; searchParams: SearchParams };
@@ -43,14 +54,22 @@ export default async function SchedulePage({ params, searchParams }: Props) {
   const { tournament, courts, days, scheduled, unscheduled, playedUnplanned, conflictIds } =
     schedule;
   const published = !!tournament.schedulePublishedAt;
+  const expectedOn = await isExpectedKnockoutOn(id);
   const byDay = days.map((d) => ({
     ...d,
     items: scheduled.filter((s) => utcToAmsterdamLocal(s.startsAt!).slice(0, 10) === d.date),
   }));
   const allItems = [...scheduled, ...unscheduled, ...playedUnplanned];
+  // Once for the page, not once per card (D124).
+  const swapOptions = scheduled
+    .filter((o) => o.status === 'SCHEDULED')
+    .map((o) => ({
+      id: o.id,
+      label: `#${o.number} · ${formatTime(o.startsAt!, locale)} · ${o.event}`,
+    }));
 
   return (
-    <>
+    <SwapOptionsProvider options={swapOptions}>
       <PageHeader
         title={ts('heading', { tournament: tournament.name })}
         intro={ts('intro')}
@@ -162,6 +181,7 @@ export default async function SchedulePage({ params, searchParams }: Props) {
                       defaultValue={`${days[0]?.date ?? ''}T${tournament.dayStartTime ?? '09:00'}`}
                       className={cn(filterInputClass, 'sm:w-auto')}
                     />
+                    <NowButton label={ts('now')} />
                     <Button type="submit" size="sm" variant="outline">
                       {ts('place')}
                     </Button>
@@ -225,31 +245,17 @@ export default async function SchedulePage({ params, searchParams }: Props) {
                                   defaultValue={utcToAmsterdamLocal(item.startsAt!)}
                                   className={cn(filterInputClass, 'sm:w-auto')}
                                 />
+                                <NowButton label={ts('now')} />
                                 <Button type="submit" size="sm" variant="outline">
                                   {ts('move')}
                                 </Button>
                               </form>
-                              <form
+                              <SwapMatch
+                                itemId={item.id}
                                 action={swapMatchAction.bind(null, locale, id, item.id)}
-                                className="mt-2 flex flex-wrap items-end gap-2"
-                              >
-                                <select
-                                  name="other"
-                                  aria-label={ts('swapWith')}
-                                  className={cn(filterInputClass, 'sm:w-auto')}
-                                >
-                                  {scheduled
-                                    .filter((o) => o.id !== item.id && o.status === 'SCHEDULED')
-                                    .map((o) => (
-                                      <option key={o.id} value={o.id}>
-                                        #{o.number} · {formatTime(o.startsAt!, locale)} · {o.event}
-                                      </option>
-                                    ))}
-                                </select>
-                                <Button type="submit" size="sm" variant="outline">
-                                  {ts('swap')}
-                                </Button>
-                              </form>
+                                labels={{ summary: ts('swapWith'), button: ts('swap') }}
+                                selectClassName={cn(filterInputClass, 'sm:w-auto')}
+                              />
                               <form
                                 action={unscheduleMatchAction.bind(null, locale, id, item.id)}
                                 className="mt-2"
@@ -287,7 +293,51 @@ export default async function SchedulePage({ params, searchParams }: Props) {
           </div>
         </section>
       )}
+      <section className="space-y-2">
+        <p className="text-sm text-muted-foreground">
+          {expectedOn ? ts('expectedOn') : ts('expectedOff')} {ts('expectedHint')}
+        </p>
+        <QuickButton
+          size="sm"
+          variant="outline"
+          action={quickExpectedKnockoutAction.bind(null, id, !expectedOn)}
+        >
+          {expectedOn ? ts('expectedHide') : ts('expectedShow')}
+        </QuickButton>
+      </section>
+      <Suspense
+        fallback={
+          <p role="status" className="text-sm text-muted-foreground">
+            {ts('expectedLoading')}
+          </p>
+        }
+      >
+        <ExpectedSection
+          tournamentId={id}
+          locale={locale}
+          showDay={tournament.startsOn.getTime() !== tournament.endsOn.getTime()}
+        />
+      </Suspense>
       {allItems.length === 0 && <p className="text-muted-foreground">{ts('empty')}</p>}
-    </>
+    </SwapOptionsProvider>
+  );
+}
+
+/** The expected knockout rounds load after the schedule, so the page itself opens first (D124). */
+async function ExpectedSection({
+  tournamentId,
+  locale,
+  showDay,
+}: {
+  tournamentId: string;
+  locale: AppLocale;
+  showDay: boolean;
+}) {
+  const [expected, draws] = await Promise.all([
+    expectedKnockout(tournamentId, locale),
+    hybridDraws(tournamentId, locale),
+  ]);
+  return (
+    <ExpectedKnockoutList categories={expected} draws={draws} locale={locale} showDay={showDay} />
   );
 }

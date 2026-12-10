@@ -2,15 +2,22 @@ import { formatDate, formatTime, utcToAmsterdamLocal } from '@tourneasy/shared';
 import type { Metadata } from 'next';
 import { ExportMenu } from '@/components/export-menu';
 import { notFound } from 'next/navigation';
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { AutoRefresh } from '@/components/matches/auto-refresh';
 import { LiveMatches } from '@/components/matches/live-matches';
+import { ExpectedKnockoutList } from '@/components/matches/expected-knockout';
 import { MatchLine } from '@/components/matches/match-line';
 import { PageHero } from '@/components/public/ui';
 import { Link } from '@/i18n/navigation';
 import { pageLocale } from '@/lib/page';
+import type { AppLocale } from '@tourneasy/shared/i18n';
 import { pageMetadata } from '@/lib/seo';
 import { isAppError } from '@/server/lib/errors';
+import {
+  publicExpectedKnockout,
+  publicHybridDraws,
+} from '@/server/services/expected-knockout-service';
 import { getPublicTournament } from '@/server/services/public-service';
 import { publicSchedule } from '@/server/services/schedule-service';
 
@@ -106,6 +113,16 @@ export default async function TournamentSchedulePage({ params }: Props) {
             );
           })
         )}
+        {schedule.published && (
+          // The knockout rounds after the group stage (D121) load after the schedule (D124).
+          <Suspense fallback={null}>
+            <ExpectedSection
+              slug={slug}
+              locale={locale}
+              showDay={tournament.startsOn !== tournament.endsOn}
+            />
+          </Suspense>
+        )}
         {schedule.published && schedule.unplanned.length > 0 && (
           <section className="space-y-3">
             <h2 className="font-heading text-xl font-semibold">{t('unplannedTitle')}</h2>
@@ -119,5 +136,23 @@ export default async function TournamentSchedulePage({ params }: Props) {
         )}
       </div>
     </>
+  );
+}
+
+async function ExpectedSection({
+  slug,
+  locale,
+  showDay,
+}: {
+  slug: string;
+  locale: AppLocale;
+  showDay: boolean;
+}) {
+  const [expected, draws] = await Promise.all([
+    publicExpectedKnockout(slug, locale),
+    publicHybridDraws(slug, locale),
+  ]);
+  return (
+    <ExpectedKnockoutList categories={expected} draws={draws} locale={locale} showDay={showDay} />
   );
 }

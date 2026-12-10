@@ -31,7 +31,7 @@ import { effectiveMaxParticipants } from './pricing-service';
 import { parseInput } from '../lib/validation';
 import { amountsDue, HOLD_MINUTES, paymentsEnabled, PROMOTION_HOURS } from '../payments/pricing';
 import { refundsForCancelledRegistration } from './refund-service';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import type { Actor } from './session-service';
 import { emailLogo } from './logo-service';
 
@@ -154,6 +154,7 @@ async function loadTournament(slug: string) {
       registrationClosesAt: true,
       withdrawalDeadline: true,
       maxEventsPerPlayer: true,
+      whatsappUrl: true,
       type: true,
       maxParticipants: true,
       packageKey: true,
@@ -543,6 +544,7 @@ export async function enterTournament(
           : messages[locale].Email.entryLine.replace('{event}', label(c.eventId, locale)),
       ),
       url: appUrl(locale, '/account?tab=upcoming'),
+      whatsappUrl: t.whatsappUrl ?? undefined,
       payWithinMinutes: created.some((c) => c.status === 'PENDING') ? HOLD_MINUTES : undefined,
     }),
   );
@@ -1358,6 +1360,8 @@ export async function listTournamentEntries(
           role: true,
           active: true,
           paymentStatus: true,
+          waivedCents: true,
+          waivedById: true,
           // Paid at the desk and not refunded: the organiser can undo it (D96).
           orderItems: {
             where: {
@@ -1420,15 +1424,17 @@ export async function cancelEntryAsOrganiser(
   now = new Date(),
 ) {
   const { reason } = parseInput(withdrawSchema, input ?? {});
+  const holdRefund = (input as { holdRefund?: unknown } | null)?.holdRefund === true;
   const r = await prisma.registration.findFirst({
     where: { id: registrationId, status: { in: LIVE } },
     select: { id: true, event: { select: { tournamentId: true } } },
   });
   if (!r) throw new AppError('notFound');
-  await assertCanManageTournament(actor, r.event.tournamentId);
+  await assertCan(actor, r.event.tournamentId, 'entries');
   await cancelRegistration(r.id, actor.userId, reason, meta, 'registration.cancelByOrganiser', now);
-  // Cancelled by the organisers: whatever was paid goes back in full.
-  await refundsForCancelledRegistration(r.id, 'full', actor.userId, meta);
+  // Cancelled by the organisers: whatever was paid goes back in full, at once, or (D119) as a
+  // request an admin approves first.
+  await refundsForCancelledRegistration(r.id, 'full', actor.userId, meta, holdRefund);
 }
 
 const CANCEL_ACTIONS = [
@@ -1538,7 +1544,7 @@ export async function restoreRegistration(
     },
   });
   if (!r) throw new AppError('notFound');
-  await assertCanManageTournament(actor, r.event.tournamentId);
+  await assertCan(actor, r.event.tournamentId, 'entries');
   const refunds = r.orderItems.flatMap((i) => i.refunds);
   if (refunds.some((f) => f.status === 'APPROVED' || f.status === 'PENDING'))
     throw new AppError('refundInProgress');

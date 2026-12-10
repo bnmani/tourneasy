@@ -1,7 +1,7 @@
 /** The live site. Every other host (the test site, localhost) stays out of search engines. */
 export const PRODUCTION_HOST = 'tourneasy.com';
 
-/** The public contact address (legal pages, footer). */
+/** The public contact address (contact page and form, legal texts). */
 export const CONTACT_EMAIL = 'info@tourneasy.com';
 
 export function isProductionSite(appUrl = process.env.APP_URL): boolean {

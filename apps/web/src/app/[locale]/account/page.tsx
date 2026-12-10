@@ -4,6 +4,7 @@ import type { AppLocale } from '@tourneasy/shared/i18n';
 import type { Metadata } from 'next';
 import { ChevronDown } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 import { MyEntries, MyInvites } from '@/components/entry/my-entries';
 import { FormError, FormSuccess } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
@@ -12,11 +13,14 @@ import { firstParam, pageLocale, type LocaleParams, type SearchParams } from '@/
 import { cn } from '@/lib/utils';
 import { requireActor } from '@/server/auth/web';
 import { getMyAccount } from '@/server/services/profile-service';
+import { myFoodOrders } from '@/server/services/food-service';
 import { followedMatches, listFollowing } from '@/server/services/public-service';
 import { listMyInvites, listMyRegistrations } from '@/server/services/registration-service';
 import { HistoryList } from '@/components/matches/history-list';
+import { ExpectedKnockoutLines } from '@/components/matches/expected-knockout';
 import { MatchesByDay } from '@/components/matches/matches-by-day';
 import { myHistory } from '@/server/services/results-service';
+import { myExpectedKnockout } from '@/server/services/expected-knockout-service';
 import { myMatches } from '@/server/services/schedule-service';
 import { PlayerList } from '@/components/public/player-list';
 
@@ -58,6 +62,9 @@ export default async function DashboardPage({
   const entries =
     profile && (tab === 'upcoming' || tab === 'past') ? await listMyRegistrations(actor) : [];
   const invites = profile && tab === 'upcoming' ? await listMyInvites(actor) : [];
+  // My food orders sit under their tournament, on both the upcoming and the past tab.
+  const foodOrders =
+    profile && (tab === 'upcoming' || tab === 'past') ? await myFoodOrders(actor) : [];
   const upcoming = entries.filter((e) => !e.past);
   const past = entries.filter((e) => e.past);
   const status = firstParam(query.status);
@@ -174,6 +181,7 @@ export default async function DashboardPage({
                 locale={locale}
                 showActions
                 payFor={firstParam(query.pay)}
+                foodOrders={foodOrders}
               />
             ) : (
               <p className="text-muted-foreground">{t('upcomingEmpty')}</p>
@@ -187,7 +195,7 @@ export default async function DashboardPage({
         {tab === 'past' && <MyHistory actor={actor} locale={locale} />}
         {tab === 'past' &&
           (past.length > 0 ? (
-            <MyEntries entries={past} locale={locale} showActions={false} />
+            <MyEntries entries={past} locale={locale} showActions={false} foodOrders={foodOrders} />
           ) : (
             <p className="text-muted-foreground">{t('pastEmpty')}</p>
           ))}
@@ -256,10 +264,10 @@ async function MySchedule({
   locale: AppLocale;
 }) {
   const [mine, followed] = await Promise.all([
-    myMatches(actor).then((all) =>
+    myMatches(actor, locale).then((all) =>
       all.filter((m) => !['COMPLETED', 'WALKOVER', 'RETIRED'].includes(m.status)),
     ),
-    followedMatches(actor),
+    followedMatches(actor, locale),
   ]);
   const t = await getTranslations('Dashboard');
   return (
@@ -274,6 +282,9 @@ async function MySchedule({
           <p className="text-muted-foreground">{t('scheduleMineEmpty')}</p>
         )}
       </section>
+      <Suspense fallback={null}>
+        <MyExpectedKnockout actor={actor} locale={locale} />
+      </Suspense>
       {followed.length > 0 && (
         <section aria-labelledby="followed-matches" className="space-y-4">
           <h2 id="followed-matches" className="font-heading text-lg font-semibold">
@@ -313,4 +324,16 @@ async function MyHistory({
       <HistoryList rows={rows} locale={locale} />
     </section>
   );
+}
+
+/** Loads after the matches, so My schedule opens first (D124). */
+async function MyExpectedKnockout({
+  actor,
+  locale,
+}: {
+  actor: Parameters<typeof myMatches>[0];
+  locale: AppLocale;
+}) {
+  const expected = await myExpectedKnockout(actor, locale);
+  return <ExpectedKnockoutLines tournaments={expected} locale={locale} />;
 }

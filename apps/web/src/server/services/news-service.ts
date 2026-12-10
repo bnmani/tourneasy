@@ -15,11 +15,13 @@ import { enqueueEmails } from './notification-service';
 import { assertCanManageTournament } from './permissions';
 import type { Actor } from './session-service';
 import { emailLogo } from './logo-service';
+import { pushToUsers } from './push-service';
 
-type Localized = { nl: string; en?: string };
+type Localized = { nl?: string; en?: string };
 const pick = (v: unknown, locale: AppLocale) => {
   const o = (v ?? {}) as Localized;
-  return (locale === 'en' && o.en) || o.nl || '';
+  // Either language may be missing: the other one is shown (D111).
+  return (locale === 'en' && o.en) || o.nl || o.en || '';
 };
 
 export async function listNews(actor: Actor, tournamentId: string) {
@@ -54,8 +56,8 @@ export async function createNews(
     data: {
       tournamentId,
       slug: `${t.slug}-${randomToken(6).toLowerCase()}`,
-      title: { nl: data.titleNl, ...(data.titleEn ? { en: data.titleEn } : {}) },
-      body: { nl: data.bodyNl, ...(data.bodyEn ? { en: data.bodyEn } : {}) },
+      title: { en: data.titleEn, ...(data.titleNl ? { nl: data.titleNl } : {}) },
+      body: { en: data.bodyEn, ...(data.bodyNl ? { nl: data.bodyNl } : {}) },
       publishedAt: data.publish ? new Date() : null,
       authorId: actor.userId,
     },
@@ -112,7 +114,14 @@ async function loadNews(newsId: string) {
   return news;
 }
 
-/** Emails a published news item once to everyone entered in the tournament. */
+/** A push shows a few lines; the full message is on the tournament page. */
+const shorten = (text: string, max = 180) =>
+  text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+
+/**
+ * Emails a published news item once to everyone entered in the tournament, and sends it to
+ * their phones (the app) as a push and in their notification list.
+ */
 export async function emailNews(actor: Actor, newsId: string, meta: RequestMeta) {
   const news = await loadNews(newsId);
   await assertCanManageTournament(actor, news.tournamentId!);
@@ -151,6 +160,16 @@ export async function emailNews(actor: Actor, newsId: string, meta: RequestMeta)
         url: appUrl(locale, `/tournaments/${t.slug}#news`),
       }),
     })),
+  );
+  await pushToUsers(
+    players.map((p) => p.userId!),
+    'ANNOUNCEMENT',
+    (locale) => ({
+      title: pick(news.title, locale),
+      body: `${t.name}: ${shorten(pick(news.body, locale))}`,
+      data: { url: `/tournaments/${t.slug}` },
+      collapseId: `news:${news.id}`,
+    }),
   );
   await prisma.announcement.update({ where: { id: newsId }, data: { emailSentAt: new Date() } });
   await writeAudit(prisma, {

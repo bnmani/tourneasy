@@ -14,8 +14,10 @@ import {
   Utensils,
   Mail,
   MapPin,
+  MessageCircle,
   Navigation,
   Phone,
+  ExternalLink,
 } from 'lucide-react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -26,19 +28,22 @@ import { Button } from '@/components/ui/button';
 import { ScrollRegion } from '@/components/ui/scroll-region';
 import { Link } from '@/i18n/navigation';
 import { eventLabel } from '@/lib/labels';
-import { pageLocale } from '@/lib/page';
+import { firstParam, pageLocale, type SearchParams } from '@/lib/page';
 import { pageMetadata } from '@/lib/seo';
 import { directionsUrl } from '@/lib/site';
 import { getActor } from '@/server/auth/web';
+import { whatsappLinkFor } from '@/server/services/tournament-service';
 import { isAppError } from '@/server/lib/errors';
 import { LiveMatches } from '@/components/matches/live-matches';
+import { TournamentFeedback } from '@/components/public/tournament-feedback';
 import { TournamentNews } from '@/components/public/tournament-news';
 import { hasPublishedDraws } from '@/server/services/draw-service';
 import { foodOrderingOpen } from '@/server/services/food-service';
 import { pageLogo } from '@/server/services/logo-service';
+import { pageSponsors } from '@/server/services/sponsor-service';
 import { getPublicTournament } from '@/server/services/public-service';
 
-type Props = { params: Promise<{ locale: string; slug: string }> };
+type Props = { params: Promise<{ locale: string; slug: string }>; searchParams: SearchParams };
 
 // Metadata and page share one database read per request.
 const load = cache(async (slug: string): Promise<PublicTournament | null> => {
@@ -121,14 +126,17 @@ function jsonLd(t: PublicTournament, locale: AppLocale) {
   };
 }
 
-export default async function TournamentPage({ params }: Props) {
+export default async function TournamentPage({ params, searchParams }: Props) {
   const locale = await pageLocale(params);
   const { slug } = await params;
   const t = await load(slug);
   if (!t) notFound();
 
   const tt = await getTranslations('Tournament');
-  const signedIn = !!(await getActor());
+  const actor = await getActor();
+  const signedIn = !!actor;
+  // Entered players (and staff) see the tournament's WhatsApp group (D111).
+  const whatsapp = await whatsappLinkFor(actor, slug);
   const tp = await getTranslations('Public');
   const tdt = await getTranslations('DrawTypes');
   const description = pickLocalized(t.description, locale);
@@ -151,6 +159,7 @@ export default async function TournamentPage({ params }: Props) {
     return null;
   };
 
+  const sponsors = await pageSponsors(t.slug);
   return (
     <>
       <script
@@ -207,6 +216,18 @@ export default async function TournamentPage({ params }: Props) {
               </Link>
             </Button>
           )}
+          {whatsapp && (
+            <Button
+              asChild
+              variant="outline"
+              className="border-current bg-transparent text-hero-foreground hover:bg-hero-foreground/10 hover:text-hero-foreground"
+            >
+              <a href={whatsapp} target="_blank" rel="noopener noreferrer">
+                <MessageCircle aria-hidden="true" />
+                {tp('whatsappJoin')}
+              </a>
+            </Button>
+          )}
           {t.venue && (
             <Button
               asChild
@@ -227,6 +248,14 @@ export default async function TournamentPage({ params }: Props) {
       </div>
       <div className="mx-auto max-w-6xl px-4 pt-8 empty:hidden">
         <TournamentNews slug={t.slug} locale={locale} />
+      </div>
+      <div className="mx-auto max-w-6xl px-4 pt-8 empty:hidden">
+        <TournamentFeedback
+          slug={t.slug}
+          locale={locale}
+          ended={t.phase === 'finished'}
+          sent={firstParam((await searchParams).feedback) === 'sent'}
+        />
       </div>
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 sm:py-10 lg:grid-cols-[1fr_340px]">
         <div className="min-w-0 space-y-8">
@@ -319,6 +348,53 @@ export default async function TournamentPage({ params }: Props) {
               </ScrollRegion>
             )}
           </section>
+
+          {sponsors.length > 0 && (
+            <section aria-labelledby="sponsors-title">
+              <h2 id="sponsors-title" className="text-2xl font-semibold">
+                {tt('sponsors')}
+              </h2>
+              <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {sponsors.map((s) => {
+                  // The logo stands for the sponsor, so its name is the image text.
+                  const logo = (
+                    // eslint-disable-next-line @next/next/no-img-element -- served by our own endpoint
+                    <img
+                      src={s.logoUrl}
+                      alt={s.name}
+                      width={s.width}
+                      height={s.height}
+                      className="size-full object-contain"
+                    />
+                  );
+                  const tile = 'relative block h-24 rounded-lg border bg-white p-3';
+                  return (
+                    <li key={s.id}>
+                      {s.url ? (
+                        <a
+                          href={s.url}
+                          target="_blank"
+                          rel="noopener noreferrer sponsored"
+                          title={s.name}
+                          className={`${tile} hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none`}
+                        >
+                          {logo}
+                          <ExternalLink
+                            aria-hidden="true"
+                            className="absolute top-1.5 right-1.5 size-3.5 text-slate-500"
+                          />
+                        </a>
+                      ) : (
+                        <div className={tile} title={s.name}>
+                          {logo}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </div>
 
         <aside className="space-y-4">

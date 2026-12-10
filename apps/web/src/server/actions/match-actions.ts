@@ -7,26 +7,42 @@ import { currentRequestMeta, getActor } from '../auth/web';
 import { AppError, isAppError } from '../lib/errors';
 import {
   createKnockoutFromGroups,
-  nextSwissRound,
   recordResult,
   recordRetirement,
   recordWalkover,
   removeKnockoutStage,
-  removeLastSwissRound,
   setCheckIn,
   startMatch,
+  lockAllPlayed,
+  lockMatch,
+  unlockMatch,
   unstartMatch,
 } from '../services/results-service';
 import {
   moveMatch,
+  placeMatch,
   proposeTournamentSchedule,
   publishSchedule,
   swapMatches,
   unscheduleMatch,
 } from '../services/schedule-service';
+import {
+  confirmMatchResult,
+  correctMatchScore,
+  resolveDeskAlert,
+} from '../services/umpire-scoring-service';
 import { payAtDesk, setPlayerCheckIn } from '../services/checkin-service';
-import { undoDeskPayment, undoDeskPaymentsForPlayer } from '../services/payment-service';
-import { restoreRegistration } from '../services/registration-service';
+import {
+  markShareAsPaid,
+  undoDeskPayment,
+  undoDeskPaymentsForPlayer,
+  undoWaiveShare,
+  waiveShare,
+} from '../services/payment-service';
+import { moveEvent } from '../services/event-service';
+import { setExpectedKnockout } from '../services/expected-knockout-service';
+import { setSemiPairing, swapSemiTeams } from '../services/semi-pairing-service';
+import { cancelEntryAsOrganiser, restoreRegistration } from '../services/registration-service';
 
 async function actorOrThrow() {
   const actor = await getActor();
@@ -211,35 +227,46 @@ export async function knockoutStageAction(
   );
 }
 
-export async function swissRoundAction(locale: AppLocale, tournamentId: string, eventId: string) {
-  await act(deskPage(locale, tournamentId), 'stageCreated', async () =>
-    nextSwissRound(await actorOrThrow(), eventId, await currentRequestMeta()),
-  );
-}
-
 // ── Instant desk buttons (D74): no redirect, the page refreshes its data itself ──────
 
-export type QuickResult = { ok: true } | { ok: false; error: string };
+export type QuickResult = { ok: true } | { ok: false; error: string; game?: string };
 
 async function quick(work: () => Promise<unknown>): Promise<QuickResult> {
   try {
     await work();
   } catch (error) {
     if (!isAppError(error)) console.error('[desk action] failed', error);
-    return { ok: false, error: isAppError(error) ? error.code : 'unexpected' };
+    if (!isAppError(error)) return { ok: false, error: 'unexpected' };
+    // A refused score names its own message and the game it is about.
+    const fields = error.details.fields as Record<string, string> | undefined;
+    return { ok: false, error: fields?.games ?? error.code, game: fields?.game };
   }
   revalidatePath('/', 'layout');
   return { ok: true };
 }
 
-export async function quickCheckInAction(participantId: string, present: boolean) {
+export async function quickCheckInAction(
+  participantId: string,
+  present: boolean,
+  matchId?: string,
+) {
   return quick(async () =>
-    setCheckIn(await actorOrThrow(), participantId, present, await currentRequestMeta()),
+    setCheckIn(await actorOrThrow(), participantId, present, await currentRequestMeta(), matchId),
   );
 }
 
 export async function quickStartMatchAction(matchId: string) {
   return quick(async () => startMatch(await actorOrThrow(), matchId, await currentRequestMeta()));
+}
+
+/** Desk (D126): give a waiting match its court and time, then start it, in one go. */
+export async function quickPlaceAndStartAction(matchId: string, courtId: string, startsAt: string) {
+  return quick(async () => {
+    const actor = await actorOrThrow();
+    const meta = await currentRequestMeta();
+    await placeMatch(actor, matchId, { courtId, startsAt }, meta);
+    await startMatch(actor, matchId, meta);
+  });
 }
 
 export async function quickWalkoverAction(matchId: string, winner: 'A' | 'B') {
@@ -281,14 +308,69 @@ export async function quickUnstartMatchAction(matchId: string) {
   return quick(async () => unstartMatch(await actorOrThrow(), matchId, await currentRequestMeta()));
 }
 
-/** Removes a knockout stage or the latest Swiss round that has no results yet (D99). */
-export async function removeStageAction(eventId: string, kind: 'knockout' | 'swiss') {
+/** The owner locks a played match's result, or unlocks it so it can be corrected. */
+export async function quickLockMatchAction(matchId: string) {
+  return quick(async () => lockMatch(await actorOrThrow(), matchId, await currentRequestMeta()));
+}
+
+/** Saves a score from the desk in place: the page updates, and a refused score keeps what was typed. */
+export async function quickResultAction(matchId: string, formData: FormData) {
   return quick(async () =>
-    (kind === 'knockout' ? removeKnockoutStage : removeLastSwissRound)(
+    recordResult(
       await actorOrThrow(),
-      eventId,
+      matchId,
+      { games: gamesFrom(formData), version: formData.get('version') ?? undefined },
       await currentRequestMeta(),
     ),
+  );
+}
+
+/** Desk: accepts the score an umpire sent, through the normal result path. */
+export async function quickConfirmUmpireResultAction(matchId: string, version: number) {
+  return quick(async () =>
+    confirmMatchResult(await actorOrThrow(), matchId, await currentRequestMeta(), version),
+  );
+}
+
+/** Desk: corrects the umpire's score; the reason is required and kept in the change log. */
+export async function quickCorrectUmpireScoreAction(matchId: string, formData: FormData) {
+  return quick(async () =>
+    correctMatchScore(
+      await actorOrThrow(),
+      matchId,
+      gamesFrom(formData),
+      String(formData.get('reason') ?? ''),
+      await currentRequestMeta(),
+      Number(formData.get('version')),
+    ),
+  );
+}
+
+/** Desk: decides a take-over nobody answered. */
+export async function quickResolveAlertAction(
+  alertId: string,
+  resolution: 'KEEP_CURRENT' | 'ASSIGN_RESERVE',
+) {
+  return quick(async () =>
+    resolveDeskAlert(await actorOrThrow(), alertId, resolution, await currentRequestMeta()),
+  );
+}
+
+/** The owner locks all played matches of a tournament. */
+export async function quickLockAllPlayedAction(tournamentId: string) {
+  return quick(async () =>
+    lockAllPlayed(await actorOrThrow(), tournamentId, await currentRequestMeta()),
+  );
+}
+
+export async function quickUnlockMatchAction(matchId: string) {
+  return quick(async () => unlockMatch(await actorOrThrow(), matchId, await currentRequestMeta()));
+}
+
+/** Removes a knockout stage that has no results yet (D99). */
+export async function removeStageAction(eventId: string) {
+  return quick(async () =>
+    removeKnockoutStage(await actorOrThrow(), eventId, await currentRequestMeta()),
   );
 }
 
@@ -300,6 +382,85 @@ export async function restoreEntryAction(registrationId: string) {
 }
 
 /** Undoes one share's desk payment from the participants list (D96). */
+// ── Participants page: in place, so filters, sort and scroll stay (D113) ───────────
+
+export async function quickMarkPaidAction(participantId: string, code?: string) {
+  return quick(async () =>
+    markShareAsPaid(
+      await actorOrThrow(),
+      { participantId, ...(code ? { code } : {}) },
+      await currentRequestMeta(),
+    ),
+  );
+}
+
+export async function quickWaiveAction(participantId: string, undo: boolean) {
+  return quick(async () => {
+    const actor = await actorOrThrow();
+    const meta = await currentRequestMeta();
+    return undo
+      ? undoWaiveShare(actor, { participantId }, meta)
+      : waiveShare(actor, { participantId }, meta);
+  });
+}
+
+/** Event order on the tournament overview, in place (D113). */
+export async function quickMoveEventAction(
+  tournamentId: string,
+  eventId: string,
+  direction: 'up' | 'down',
+) {
+  return quick(async () =>
+    moveEvent(await actorOrThrow(), tournamentId, eventId, direction, await currentRequestMeta()),
+  );
+}
+
+/** Shows or hides the expected knockout rounds on the schedule (D121). */
+export async function quickExpectedKnockoutAction(tournamentId: string, on: boolean) {
+  return quick(async () =>
+    setExpectedKnockout(await actorOrThrow(), tournamentId, on, await currentRequestMeta()),
+  );
+}
+
+/** Pairs one category's semi-finals by seed, or keeps the fixed bracket (D127). */
+export async function quickSemiPairingAction(tournamentId: string, eventId: string, on: boolean) {
+  return quick(async () =>
+    setSemiPairing(await actorOrThrow(), tournamentId, eventId, on, await currentRequestMeta()),
+  );
+}
+
+/** Swaps a team of one semi-final with a team of the other (D130). */
+export async function quickSwapTeamsAction(
+  matchId: string,
+  otherMatchId: string,
+  side: 'A' | 'B',
+  otherSide: 'A' | 'B',
+) {
+  return quick(async () =>
+    swapSemiTeams(
+      await actorOrThrow(),
+      matchId,
+      { side, otherMatchId, otherSide },
+      await currentRequestMeta(),
+    ),
+  );
+}
+
+export async function quickCancelEntryAction(
+  registrationId: string,
+  reason?: string,
+  holdRefund?: boolean,
+) {
+  return quick(async () =>
+    cancelEntryAsOrganiser(
+      await actorOrThrow(),
+      registrationId,
+      { reason: reason || undefined, holdRefund: holdRefund === true },
+      await currentRequestMeta(),
+    ),
+  );
+}
+
 export async function undoSharePaymentAction(participantId: string) {
   return quick(async () =>
     undoDeskPayment(await actorOrThrow(), { participantId }, await currentRequestMeta()),

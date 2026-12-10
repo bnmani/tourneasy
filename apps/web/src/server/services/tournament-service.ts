@@ -23,8 +23,14 @@ import { AppError, validationError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
 import { localized, uniqueSlug } from '../lib/slug';
 import { appUrl } from '../lib/urls';
-import { pageCount, pageParams, parseInput } from '../lib/validation';
-import { assertAdmin, assertCanManageTournament, assertPortalAccess, isAdmin } from './permissions';
+import { pageCount, pageParams, pageSize, parseInput } from '../lib/validation';
+import {
+  assertAdmin,
+  assertCanManageTournament,
+  assertPortalAccess,
+  canManageTournament,
+  isAdmin,
+} from './permissions';
 import { assertPackageToOpen } from './pricing-service';
 import type { Actor } from './session-service';
 import { createVenue } from './venue-service';
@@ -33,10 +39,10 @@ import { createVenue } from './venue-service';
 
 export async function listTournaments(
   actor: Actor,
-  params: { q?: string; status?: TournamentStatusCode; page?: number } = {},
+  params: { q?: string; status?: TournamentStatusCode; page?: number; perPage?: number } = {},
 ) {
   assertPortalAccess(actor);
-  const { page, skip, take } = pageParams(params.page);
+  const { page, skip, take } = pageParams(params.page, pageSize(params.perPage));
   const q = params.q?.trim();
   const where: Prisma.TournamentWhereInput = {
     deletedAt: null,
@@ -88,7 +94,7 @@ export async function listTournaments(
     })),
     total,
     page,
-    pages: pageCount(total),
+    pages: pageCount(total, pageSize(params.perPage)),
   };
 }
 
@@ -167,6 +173,7 @@ function toData(input: ReturnType<typeof tournamentSchema.parse>) {
     contactName: input.contactName ?? null,
     contactEmail: input.contactEmail ?? null,
     contactPhone: input.contactPhone ?? null,
+    whatsappUrl: input.whatsappUrl ?? null,
     description: localized(input.descriptionNl, input.descriptionEn) ?? Prisma.DbNull,
     partnerPaymentMode: input.partnerPaymentMode,
     refundPolicy: input.refundPolicy,
@@ -420,6 +427,55 @@ export async function addOrganiser(
   return { linked: false };
 }
 
+/** What one organiser may change on this tournament; reading is always allowed (admin only). */
+export type OrganiserRights = {
+  canManageEntries: boolean;
+  canManageDraws: boolean;
+  canEnterResults: boolean;
+  canRefund: boolean;
+};
+
+export async function setOrganiserRights(
+  actor: Actor,
+  tournamentId: string,
+  userId: string,
+  rights: OrganiserRights,
+  meta: RequestMeta,
+) {
+  assertAdmin(actor);
+  const where = { tournamentId_userId: { tournamentId, userId } };
+  const before = await prisma.tournamentOrganiser.findUnique({
+    where,
+    select: {
+      canManageEntries: true,
+      canManageDraws: true,
+      canEnterResults: true,
+      canRefund: true,
+    },
+  });
+  if (!before) throw new AppError('notFound');
+  await prisma.$transaction(async (tx) => {
+    await tx.tournamentOrganiser.update({
+      where,
+      data: {
+        canManageEntries: rights.canManageEntries,
+        canManageDraws: rights.canManageDraws,
+        canEnterResults: rights.canEnterResults,
+        canRefund: rights.canRefund,
+      },
+    });
+    await writeAudit(tx, {
+      actorId: actor.userId,
+      action: 'tournament.organiser.rights',
+      entityType: 'Tournament',
+      entityId: tournamentId,
+      before: { userId, ...before },
+      after: { userId, ...rights },
+      meta,
+    });
+  });
+}
+
 export async function removeOrganiser(
   actor: Actor,
   tournamentId: string,
@@ -543,4 +599,29 @@ export async function acceptOrganiserInviteByLink(actor: Actor, token: string, m
     });
   }
   return acceptOrganiserInvites(actor.userId, user.email);
+}
+
+/**
+ * The tournament's WhatsApp group link for this viewer (D111): only for players with an
+ * entry and the tournament's own staff, so it doesn't reach strangers or spammers.
+ */
+export async function whatsappLinkFor(actor: Actor | null, slug: string): Promise<string | null> {
+  if (!actor) return null;
+  const t = await prisma.tournament.findFirst({
+    where: { slug, deletedAt: null },
+    select: { id: true, whatsappUrl: true },
+  });
+  if (!t?.whatsappUrl) return null;
+  if (await canManageTournament(actor, t.id)) return t.whatsappUrl;
+  const entered = await prisma.registrationParticipant.count({
+    where: {
+      active: true,
+      player: { userId: actor.userId },
+      registration: {
+        status: { in: ['PENDING', 'CONFIRMED', 'WAITLISTED'] },
+        event: { tournamentId: t.id },
+      },
+    },
+  });
+  return entered > 0 ? t.whatsappUrl : null;
 }

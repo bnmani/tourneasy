@@ -3,18 +3,32 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { AddEntryForm } from '@/components/admin/add-entry-form';
-import { FilterBar, filterInputClass, PageHeader, StatusNotice } from '@/components/admin/ui';
+import { ChangePartnerForm } from '@/components/admin/change-partner-form';
+import {
+  FilterBar,
+  filterInputClass,
+  PageHeader,
+  Pagination,
+  StatusNotice,
+} from '@/components/admin/ui';
+import { PerPage } from '@/components/admin/per-page';
+import { PAGE_SIZE, pageSize } from '@/server/lib/validation';
 import { Button } from '@/components/ui/button';
 import { ScrollRegion } from '@/components/ui/scroll-region';
 import { Link } from '@/i18n/navigation';
 import { eventLabel, personName } from '@/lib/labels';
 import { firstParam, pageLocale, type SearchParams } from '@/lib/page';
 import { cn } from '@/lib/utils';
-import { QuickButton } from '@/components/desk/quick-buttons';
-import { restoreEntryAction, undoSharePaymentAction } from '@/server/actions/match-actions';
-import { markPaidAction } from '@/server/actions/payment-actions';
-import { formatEuro } from '@tourneasy/shared';
-import { cancelEntryAction } from '@/server/actions/registration-actions';
+import { QuickButton, QuickTextAction } from '@/components/desk/quick-buttons';
+import { SortHeader } from '@/components/admin/sort-header';
+import {
+  quickCancelEntryAction,
+  quickMarkPaidAction,
+  quickWaiveAction,
+  restoreEntryAction,
+  undoSharePaymentAction,
+} from '@/server/actions/match-actions';
+import { formatEuro, isDoubles } from '@tourneasy/shared';
 import { requirePortal } from '@/server/auth/web';
 import { isAppError } from '@/server/lib/errors';
 import {
@@ -35,6 +49,7 @@ export default async function EntriesPage({ params, searchParams }: Props) {
   const locale = await pageLocale(params);
   const { id } = await params;
   const actor = await requirePortal(locale);
+  const isOwner = actor.roles.includes('OWNER');
   const query = await searchParams;
   const tournament = await getTournament(actor, id).catch((e) => {
     if (isAppError(e) && e.code === 'notFound') return null;
@@ -46,10 +61,59 @@ export default async function EntriesPage({ params, searchParams }: Props) {
   const cancelled = firstParam(query.state) === 'cancelled';
   const q = firstParam(query.q)?.trim().slice(0, 80) || undefined;
   const status: RegistrationStatus | undefined = cancelled ? 'CANCELLED' : undefined;
-  const [entries, allCancelled] = await Promise.all([
+  const [listed, allCancelled] = await Promise.all([
     listTournamentEntries(actor, id, { eventId, status, q }),
     listCancelledEntries(actor, id),
   ]);
+  // Sorting by a column heading (D111); the tournament's event order otherwise.
+  const SORTS = ['event', 'player', 'status', 'payment', 'entered'] as const;
+  type Sort = (typeof SORTS)[number];
+  const sortParam = firstParam(query.sort);
+  const sort: Sort | null = (SORTS as readonly string[]).includes(sortParam ?? '')
+    ? (sortParam as Sort)
+    : null;
+  const dir = firstParam(query.dir) === 'desc' ? 'desc' : 'asc';
+  const sortKey = (r: (typeof listed)[number]): string | number => {
+    const first = r.participants[0];
+    if (sort === 'event') return eventLabel(r.event, locale).toLowerCase();
+    if (sort === 'player') return first ? personName(first.player).toLowerCase() : '';
+    if (sort === 'status') return r.status;
+    if (sort === 'payment') return first?.paymentStatus ?? '';
+    return r.createdAt.getTime();
+  };
+  const sorted = sort
+    ? [...listed].sort((a, b) => {
+        const x = sortKey(a);
+        const y = sortKey(b);
+        const c = x < y ? -1 : x > y ? 1 : 0;
+        return dir === 'asc' ? c : -c;
+      })
+    : listed;
+  // 25, 50, 75 or 100 entries per page, as on the other lists (D112).
+  const perPage = pageSize(Number(firstParam(query.perPage)) || undefined);
+  const pages = Math.max(1, Math.ceil(sorted.length / perPage));
+  const page = Math.min(pages, Math.max(1, Number(firstParam(query.page) ?? 1) || 1));
+  const entries = sorted.slice((page - 1) * perPage, page * perPage);
+  const listParams = (extra: [string, string][]) =>
+    `/admin/tournaments/${id}/entries?${new URLSearchParams([
+      ...(eventId ? [['eventId', eventId]] : []),
+      ...(q ? [['q', q]] : []),
+      ...(cancelled ? [['state', 'cancelled']] : []),
+      ...extra,
+    ])}`;
+  const sizeParam = (n: number): [string, string][] =>
+    n === PAGE_SIZE ? [] : [['perPage', String(n)]];
+  const sortParams: [string, string][] = sort
+    ? [
+        ['sort', sort],
+        ['dir', dir],
+      ]
+    : [];
+  const sortHref = (column: string, d: 'asc' | 'desc') =>
+    listParams([['sort', column], ['dir', d], ...sizeParam(perPage)]);
+  const pageHref = (p: number) =>
+    listParams([...sortParams, ...sizeParam(perPage), ['page', String(p)]]);
+  const sizeHref = (n: number) => listParams([...sortParams, ...sizeParam(n)]);
   const words = (q ?? '').toLowerCase().split(/\s+/).filter(Boolean);
   const cancelledEntries = allCancelled.filter(
     (c) =>
@@ -72,7 +136,7 @@ export default async function EntriesPage({ params, searchParams }: Props) {
     ...(status ? { status } : {}),
   });
   // Teams per event over all events, whatever the event filter (D106).
-  const allLive = eventId && !cancelled ? await listTournamentEntries(actor, id, {}) : entries;
+  const allLive = eventId && !cancelled ? await listTournamentEntries(actor, id, {}) : listed;
   const perEvent = tournament.events.map((e) => {
     const of = allLive.filter((r) => r.event.id === e.id);
     return {
@@ -86,7 +150,7 @@ export default async function EntriesPage({ params, searchParams }: Props) {
   const totalWaiting = perEvent.reduce((n, e) => n + e.waiting, 0);
   const chip = (active: boolean) =>
     cn(
-      'rounded-full border px-3 py-1 text-sm hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+      'rounded-full border px-3 py-1 text-sm text-foreground hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
       active && 'border-primary bg-primary/5 font-medium',
     );
 
@@ -110,7 +174,7 @@ export default async function EntriesPage({ params, searchParams }: Props) {
       />
       <StatusNotice status={firstParam(query.status)} />
 
-      <details className="rounded-lg border bg-card p-4 sm:p-6" open={entries.length === 0}>
+      <details className="rounded-lg border bg-card p-4 sm:p-6" open={sorted.length === 0}>
         <summary className="cursor-pointer text-lg font-semibold">{t('addEntry.title')}</summary>
         <p className="mt-2 mb-4 text-sm text-muted-foreground">{t('addEntry.intro')}</p>
         <AddEntryForm
@@ -168,47 +232,56 @@ export default async function EntriesPage({ params, searchParams }: Props) {
         <Button type="submit" variant="outline">
           {t('filter')}
         </Button>
+        {perPage !== PAGE_SIZE && <input type="hidden" name="perPage" value={perPage} />}
       </FilterBar>
 
-      {q || cancelled ? (
-        <p className="text-sm text-muted-foreground">
-          {q
-            ? t('entries.found', { count: entries.length, query: q })
-            : t('entries.summary', { count: entries.length })}
-        </p>
-      ) : (
-        <nav aria-label={t('entries.perEvent')} className="flex flex-wrap gap-2">
-          {perEvent.map((e) => (
-            <Link
-              key={e.id}
-              href={`/admin/tournaments/${id}/entries?eventId=${e.id}`}
-              aria-current={eventId === e.id ? 'true' : undefined}
-              className={chip(eventId === e.id)}
-            >
-              {e.label} <strong className="tabular-nums">{e.teams}</strong>
-              {e.waiting > 0 && (
-                <span className="text-muted-foreground">
-                  {' '}
-                  {t('entries.plusWaiting', { count: e.waiting })}
-                </span>
-              )}
-            </Link>
-          ))}
-          <Link
-            href={`/admin/tournaments/${id}/entries`}
-            aria-current={!eventId ? 'true' : undefined}
-            className={chip(!eventId)}
-          >
-            {t('entries.totalLabel')} <strong className="tabular-nums">{totalTeams}</strong>
-            {totalWaiting > 0 && (
-              <span className="text-muted-foreground">
-                {' '}
-                {t('entries.plusWaiting', { count: totalWaiting })}
-              </span>
+      <PerPage
+        current={perPage}
+        href={sizeHref}
+        summary={
+          <>
+            {q || cancelled ? (
+              <p className="text-sm text-muted-foreground">
+                {q
+                  ? t('entries.found', { count: sorted.length, query: q })
+                  : t('entries.summary', { count: sorted.length })}
+              </p>
+            ) : (
+              <nav aria-label={t('entries.perEvent')} className="flex flex-wrap gap-2">
+                {perEvent.map((e) => (
+                  <Link
+                    key={e.id}
+                    href={`/admin/tournaments/${id}/entries?eventId=${e.id}`}
+                    aria-current={eventId === e.id ? 'true' : undefined}
+                    className={chip(eventId === e.id)}
+                  >
+                    {e.label} <strong className="tabular-nums">{e.teams}</strong>
+                    {e.waiting > 0 && (
+                      <span className="text-muted-foreground">
+                        {' '}
+                        {t('entries.plusWaiting', { count: e.waiting })}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+                <Link
+                  href={`/admin/tournaments/${id}/entries`}
+                  aria-current={!eventId ? 'true' : undefined}
+                  className={chip(!eventId)}
+                >
+                  {t('entries.totalLabel')} <strong className="tabular-nums">{totalTeams}</strong>
+                  {totalWaiting > 0 && (
+                    <span className="text-muted-foreground">
+                      {' '}
+                      {t('entries.plusWaiting', { count: totalWaiting })}
+                    </span>
+                  )}
+                </Link>
+              </nav>
             )}
-          </Link>
-        </nav>
-      )}
+          </>
+        }
+      />
 
       {entries.length === 0 ? (
         <p className="text-muted-foreground">{t('entries.noEntries')}</p>
@@ -220,21 +293,24 @@ export default async function EntriesPage({ params, searchParams }: Props) {
           <table className="w-full min-w-[48rem] text-left text-sm">
             <thead className="border-b bg-muted/50 text-xs text-muted-foreground uppercase">
               <tr>
-                <th scope="col" className="px-3 py-2">
-                  {t('entries.event')}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {t('entries.players')}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {t('entries.status')}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {t('entries.payment')}
-                </th>
-                <th scope="col" className="px-3 py-2">
-                  {t('entries.enteredOn')}
-                </th>
+                {(
+                  [
+                    ['event', t('entries.event')],
+                    ['player', t('entries.players')],
+                    ['status', t('entries.status')],
+                    ['payment', t('entries.payment')],
+                    ['entered', t('entries.enteredOn')],
+                  ] as const
+                ).map(([column, label]) => (
+                  <SortHeader
+                    key={column}
+                    column={column}
+                    label={label}
+                    current={sort ?? ''}
+                    dir={dir}
+                    href={sortHref}
+                  />
+                ))}
                 <th scope="col" className="px-3 py-2">
                   <span className="sr-only">{t('actions')}</span>
                 </th>
@@ -295,18 +371,67 @@ export default async function EntriesPage({ params, searchParams }: Props) {
                         <span key={p.player.memberNumber} className="block whitespace-nowrap">
                           {tpay(p.paymentStatus)}
                           {p.paymentStatus === 'UNPAID' && r.status !== 'CANCELLED' && (
-                            <form
-                              action={markPaidAction.bind(null, locale, id, p.id)}
-                              className="inline"
-                            >
+                            <>
                               {' '}
-                              <button
-                                type="submit"
-                                className="font-medium text-primary underline-offset-4 hover:underline"
+                              <QuickButton
+                                size="sm"
+                                variant="link"
+                                className="h-auto p-0 text-xs font-medium"
+                                action={quickMarkPaidAction.bind(null, p.id, undefined)}
                               >
                                 {t('entries.markPaid')}
-                              </button>
-                            </form>
+                              </QuickButton>
+                            </>
+                          )}
+                          {p.paymentStatus === 'UNPAID' && r.status !== 'CANCELLED' && (
+                            // Paid at the desk with a discount code; the owner can waive (D111).
+                            <details className="mt-1 whitespace-normal">
+                              <summary className="cursor-pointer text-muted-foreground">
+                                {t('entries.moreOptions')}
+                              </summary>
+                              <QuickTextAction
+                                className="mt-1 w-56"
+                                action={quickMarkPaidAction.bind(null, p.id)}
+                                label={t('entries.paidWithCode')}
+                                placeholder={t('entries.discountCode')}
+                                maxLength={30}
+                                required
+                                uppercase
+                              />
+                              {isOwner && (
+                                <QuickButton
+                                  size="sm"
+                                  variant="link"
+                                  className="h-auto p-0 text-xs"
+                                  action={quickWaiveAction.bind(null, p.id, false)}
+                                  confirm={t('entries.waiveConfirm')}
+                                >
+                                  {t('entries.waive')}
+                                </QuickButton>
+                              )}
+                            </details>
+                          )}
+                          {p.paymentStatus === 'WAIVED' && p.waivedById && (
+                            <>
+                              {' '}
+                              <span className="text-muted-foreground">
+                                {formatEuro(p.waivedCents, locale)}
+                              </span>
+                              {isOwner && (
+                                <>
+                                  {' '}
+                                  <QuickButton
+                                    size="sm"
+                                    variant="link"
+                                    className="h-auto p-0 text-xs"
+                                    action={quickWaiveAction.bind(null, p.id, true)}
+                                    confirm={t('entries.undoWaiveConfirm')}
+                                  >
+                                    {t('entries.undoWaive')}
+                                  </QuickButton>
+                                </>
+                              )}
+                            </>
                           )}
                           {p.paymentStatus === 'PAID' && p.orderItems.length > 0 && (
                             // Paid at the desk by mistake: undo it, after a confirmation (D96).
@@ -329,27 +454,44 @@ export default async function EntriesPage({ params, searchParams }: Props) {
                     <td className="px-3 py-3 text-xs whitespace-nowrap text-muted-foreground">
                       {format.dateTime(r.createdAt, { dateStyle: 'short', timeStyle: 'short' })}
                     </td>
-                    <td className="px-3 py-3">
+                    <td className="space-y-2 px-3 py-3">
+                      {r.status !== 'CANCELLED' && isDoubles(r.event.discipline) && (
+                        // Swap the partner without cancelling the entry (D115).
+                        <details>
+                          <summary className="cursor-pointer text-xs font-medium whitespace-nowrap text-primary">
+                            {t('entries.changePartner')}
+                          </summary>
+                          <ChangePartnerForm
+                            locale={locale}
+                            tournamentId={id}
+                            eventId={r.event.id}
+                            registrationId={r.id}
+                            players={r.participants.map((p) => ({
+                              id: p.id,
+                              name: personName(p.player),
+                              memberNumber: p.player.memberNumber,
+                            }))}
+                          />
+                        </details>
+                      )}
                       {r.status !== 'CANCELLED' && (
                         <details>
                           <summary className="cursor-pointer text-xs font-medium text-destructive">
                             {t('entries.cancel')}
                           </summary>
-                          <form
-                            action={cancelEntryAction.bind(null, locale, id, r.id)}
-                            className="mt-2 w-56 space-y-2"
-                          >
-                            <input
-                              name="reason"
-                              aria-label={t('entries.cancelReason')}
-                              placeholder={t('entries.cancelReason')}
-                              maxLength={500}
-                              className={cn(filterInputClass, 'sm:w-full sm:min-w-0')}
-                            />
-                            <Button type="submit" size="sm" variant="destructive">
-                              {t('entries.cancelConfirm')}
-                            </Button>
-                          </form>
+                          <QuickTextAction
+                            className="mt-2 w-56"
+                            action={quickCancelEntryAction.bind(null, r.id)}
+                            label={t('entries.cancelConfirm')}
+                            placeholder={t('entries.cancelReason')}
+                            maxLength={500}
+                            variant="destructive"
+                            option={
+                              r.participants.some((p) => p.paymentStatus === 'PAID')
+                                ? { label: t('entries.holdRefund'), defaultChecked: true }
+                                : undefined
+                            }
+                          />
                         </details>
                       )}
                     </td>
@@ -360,6 +502,7 @@ export default async function EntriesPage({ params, searchParams }: Props) {
           </table>
         </ScrollRegion>
       )}
+      <Pagination page={page} pages={pages} href={pageHref} />
 
       {/* Every cancellation with its undo, like the desk's check-in and food lists (D98). */}
       <section id="cancelled" aria-labelledby="cancelled-title" className="space-y-3">

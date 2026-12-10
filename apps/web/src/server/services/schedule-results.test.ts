@@ -6,12 +6,10 @@ import { generateDraw, getDrawSetup, publishDraws } from './draw-service';
 import {
   createKnockoutFromGroups,
   eventPodium,
-  nextSwissRound,
   playerHistory,
   recordResult,
   recordWalkover,
   removeKnockoutStage,
-  removeLastSwissRound,
   startMatch,
   unstartMatch,
   setCheckIn,
@@ -29,6 +27,13 @@ import {
   unscheduleMatch,
 } from './schedule-service';
 import { followedMatches, upcomingMatchesOf } from './public-service';
+import {
+  expectedKnockout,
+  expectedKnockoutOfPlayers,
+  publicExpectedKnockout,
+  setExpectedKnockout,
+} from './expected-knockout-service';
+import { setSemiPairing, swapSemiTeams } from './semi-pairing-service';
 import { PDFDocument } from 'pdf-lib';
 import { buildSchedulePdf, pdfSafe } from '../pdf/schedule-pdf';
 import { checkInList, checkInPdf, payAtDesk, setPlayerCheckIn } from './checkin-service';
@@ -38,6 +43,12 @@ import { readXlsx } from '../lib/xlsx';
 import { actorFromWebToken, createWebSession } from './session-service';
 
 beforeEach(resetDatabase);
+
+async function owner() {
+  const p = await createPlayer();
+  await prisma.userRole.create({ data: { userId: p.userId, role: Role.OWNER } });
+  return (await actorFromWebToken((await createWebSession(p.userId, meta, true)).token))!;
+}
 
 async function admin() {
   const p = await createPlayer();
@@ -123,6 +134,19 @@ async function playAll(actor: Awaited<ReturnType<typeof admin>>, eventId: string
     if (open.length === 0) return;
     for (const m of open) await recordResult(actor, m.id, win, meta);
   }
+}
+
+/** Every unfinished match at the desk: on court, ready, and still waiting for players. */
+async function openDesk(
+  actor: Parameters<typeof deskMatches>[0],
+  tournamentId: string,
+  locale?: Parameters<typeof deskMatches>[3],
+) {
+  const [now, next] = await Promise.all([
+    deskMatches(actor, tournamentId, 'now', locale),
+    deskMatches(actor, tournamentId, 'next', locale),
+  ]);
+  return { items: [...now.items, ...next.items, ...next.waiting] };
 }
 
 describe('schedule', () => {
@@ -243,7 +267,7 @@ describe('results', () => {
 
   it('builds the knockout from the group tables', async () => {
     const actor = await admin();
-    const { event } = await setup('GROUPS_KNOCKOUT', 8, { groupSize: 4, advancePerGroup: 2 });
+    const { t, event } = await setup('GROUPS_KNOCKOUT', 8, { groupSize: 4, advancePerGroup: 2 });
     await generateDraw(actor, event.id, meta, seededRng(3));
     await publishDraws(actor, event.id, true, meta);
     await expect(createKnockoutFromGroups(actor, event.id, meta)).rejects.toMatchObject({
@@ -262,10 +286,9 @@ describe('results', () => {
         .sort(),
     ).toEqual([1, 2]);
     // Match numbers are unique across both groups and the knockout (no two "#1"s at the desk).
-    const desk = await deskMatches(
+    const desk = await openDesk(
       actor,
       (await prisma.tournamentEvent.findUniqueOrThrow({ where: { id: event.id } })).tournamentId,
-      'open',
       'en',
     );
     const numbers = desk.items.map((i) => i.number);
@@ -279,6 +302,8 @@ describe('results', () => {
     expect(await stageStatus(event.id)).toMatchObject({ canKnockout: true });
     await createKnockoutFromGroups(actor, event.id, meta);
 
+    // A match goes on court only with a court and time (D126).
+    await proposeTournamentSchedule(actor, t.id, { mode: 'remaining' }, meta);
     // A match put on court by mistake goes back to waiting while no score is in.
     const first = await prisma.match.findFirstOrThrow({
       where: {
@@ -301,45 +326,6 @@ describe('results', () => {
     });
     await unstartMatch(actor, first.id, meta);
     await playAll(actor, event.id);
-    expect((await eventPodium(event.id))?.first).toBeTruthy();
-  });
-
-  it('removes an unplayed Swiss round and pairs it again (D99)', async () => {
-    const actor = await admin();
-    const { event } = await setup('SWISS', 6);
-    await generateDraw(actor, event.id, meta, seededRng(4));
-    await publishDraws(actor, event.id, true, meta);
-    await expect(removeLastSwissRound(actor, event.id, meta)).rejects.toMatchObject({
-      code: 'statusTransition',
-    });
-    await playAll(actor, event.id);
-    await nextSwissRound(actor, event.id, meta);
-    expect(await stageStatus(event.id)).toMatchObject({ canRemoveSwissRound: true });
-    await removeLastSwissRound(actor, event.id, meta);
-    expect(await prisma.match.count({ where: { draw: { eventId: event.id }, round: 2 } })).toBe(0);
-    await nextSwissRound(actor, event.id, meta);
-    expect(await prisma.match.count({ where: { draw: { eventId: event.id }, round: 2 } })).toBe(3);
-  });
-
-  it('pairs Swiss rounds from the standings without rematches', async () => {
-    const actor = await admin();
-    const { event } = await setup('SWISS', 6);
-    await generateDraw(actor, event.id, meta, seededRng(4));
-    await publishDraws(actor, event.id, true, meta);
-    for (let round = 1; round <= 3; round++) {
-      await playAll(actor, event.id);
-      if (round < 3) await nextSwissRound(actor, event.id, meta);
-    }
-    await expect(nextSwissRound(actor, event.id, meta)).rejects.toMatchObject({
-      code: 'stageExists',
-    });
-    // Round 3 is played: it can't be removed (D99).
-    await expect(removeLastSwissRound(actor, event.id, meta)).rejects.toMatchObject({
-      code: 'drawStarted',
-    });
-    const matches = await prisma.match.findMany({ where: { draw: { eventId: event.id } } });
-    const pairs = matches.map((m) => [m.entryAId, m.entryBId].sort().join('|'));
-    expect(new Set(pairs).size).toBe(pairs.length);
     expect((await eventPodium(event.id))?.first).toBeTruthy();
   });
 
@@ -416,7 +402,6 @@ describe('round names (schedule and desk)', () => {
     expect(roundLabel(row({ type: 'HYBRID_ROUND_ROBIN_KNOCKOUT' }), 'nl')).toBe(
       'Voorronde · ronde 1',
     );
-    expect(roundLabel(row({ type: 'SWISS' }, { round: 3 }), 'en')).toBe('Swiss system · round 3');
   });
 });
 
@@ -626,7 +611,7 @@ describe('desk check-in (D74)', () => {
     await setPlayerCheckIn(actor, t.id, anna, true, meta);
     const list = await checkInList(actor, t.id, '2027-03-13');
     expect(list.players.find((p) => p.playerId === anna)?.present).toBe(true);
-    const desk = await deskMatches(actor, t.id, 'open');
+    const desk = await openDesk(actor, t.id);
     const annaShare = await prisma.registrationParticipant.findFirstOrThrow({
       where: { playerId: anna },
     });
@@ -654,5 +639,418 @@ describe('desk check-in (D74)', () => {
       (await checkInList(actor, t.id, '2027-03-13')).players.find((p) => p.playerId === bram)
         ?.present,
     ).toBe(true);
+  });
+});
+
+describe('on court (D116)', () => {
+  it('keeps a busy player and a busy court off court until the result is in', async () => {
+    const actor = await admin();
+    const { t, event } = await setup('ROUND_ROBIN', 4);
+    await generateDraw(actor, event.id, meta, seededRng(1));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    const matches = await prisma.match.findMany({
+      where: { draw: { eventId: event.id } },
+      include: {
+        slot: true,
+        entryA: { include: { registration: { include: { participants: true } } } },
+        entryB: { include: { registration: { include: { participants: true } } } },
+      },
+      orderBy: [{ slot: { startsAt: 'asc' } }, { matchNumber: 'asc' }],
+    });
+    const playersOf = (m: (typeof matches)[number]) =>
+      [m.entryA, m.entryB].flatMap((e) => e!.registration!.participants.map((p) => p.playerId));
+    const [first, other] = matches as [(typeof matches)[number], (typeof matches)[number]];
+    const sharing = matches.find(
+      (m) => m.id !== first.id && playersOf(m).some((p) => playersOf(first).includes(p)),
+    )!;
+    await startMatch(actor, first.id, meta);
+
+    // A player of the first match is still on court: refused, and the desk says where.
+    await expect(startMatch(actor, sharing.id, meta)).rejects.toMatchObject({
+      code: 'playerOnCourt',
+    });
+    const court = (await prisma.court.findUniqueOrThrow({ where: { id: first.slot!.courtId } }))
+      .number;
+    const desk = await openDesk(actor, t.id);
+    const waiting = desk.items.find((i) => i.id === sharing.id)!;
+    expect(waiting.busy?.players.map((p) => p.court)).toEqual([court]);
+    expect(desk.items.find((i) => i.id === first.id)?.busy).toBeNull();
+
+    // The other pair moved later onto the busy court: that court is still in use.
+    await prisma.courtSlot.update({
+      where: { matchId: other.id },
+      data: {
+        courtId: first.slot!.courtId,
+        startsAt: new Date(first.slot!.endsAt.getTime() + 60 * 60_000),
+        endsAt: new Date(first.slot!.endsAt.getTime() + 90 * 60_000),
+      },
+    });
+    expect((await openDesk(actor, t.id)).items.find((i) => i.id === other.id)?.busy).toMatchObject({
+      players: [],
+      courtMatch: expect.any(Number),
+    });
+    await expect(startMatch(actor, other.id, meta)).rejects.toMatchObject({ code: 'courtInUse' });
+
+    // The result frees both.
+    await recordResult(actor, first.id, win, meta);
+    expect((await openDesk(actor, t.id)).items.every((i) => !i.busy)).toBe(true);
+    await startMatch(actor, other.id, meta);
+    // In a round robin every later match has a player of the pair now on court.
+    await expect(startMatch(actor, sharing.id, meta)).rejects.toMatchObject({
+      code: 'playerOnCourt',
+    });
+    await recordResult(actor, other.id, win, meta);
+    await startMatch(actor, sharing.id, meta);
+  });
+
+  it('shows a court busy only for a match on court today, not one left from an earlier day', async () => {
+    const actor = await admin();
+    const { t, event } = await setup('ROUND_ROBIN', 4);
+    await generateDraw(actor, event.id, meta, seededRng(1));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    const first = await prisma.match.findFirstOrThrow({
+      where: { draw: { eventId: event.id } },
+      include: { slot: { include: { court: true } } },
+      orderBy: [{ slot: { startsAt: 'asc' } }, { matchNumber: 'asc' }],
+    });
+    await startMatch(actor, first.id, meta);
+    const moveTo = (startsAt: Date) =>
+      prisma.courtSlot.update({
+        where: { matchId: first.id },
+        data: { startsAt, endsAt: new Date(startsAt.getTime() + 30 * 60_000) },
+      });
+
+    await moveTo(new Date());
+    expect((await deskMatches(actor, t.id, 'now')).busyCourts).toContain(first.slot!.court.number);
+
+    // Left on court three days ago without a result: the court is free again.
+    await moveTo(new Date(Date.now() - 3 * 86_400_000));
+    expect((await deskMatches(actor, t.id, 'now')).busyCourts).not.toContain(
+      first.slot!.court.number,
+    );
+  });
+});
+
+describe('court times left behind by a removed draw (D118)', () => {
+  it('plans the remaining matches although old court times without a match are still there', async () => {
+    const actor = await admin();
+    const { t, event } = await setup('ROUND_ROBIN', 4);
+    await generateDraw(actor, event.id, meta, seededRng(1));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    // The draw was made again: its matches are gone, their court times stay without a match.
+    const slots = await prisma.courtSlot.findMany({ where: { tournamentId: t.id } });
+    await prisma.courtSlot.updateMany({ where: { tournamentId: t.id }, data: { matchId: null } });
+    expect(await prisma.courtSlot.count({ where: { tournamentId: t.id, matchId: null } })).toBe(
+      slots.length,
+    );
+
+    expect(await proposeTournamentSchedule(actor, t.id, { mode: 'remaining' }, meta)).toEqual({
+      scheduled: 6,
+      unscheduled: 0,
+    });
+    expect(await prisma.courtSlot.count({ where: { tournamentId: t.id, matchId: null } })).toBe(0);
+
+    // Moving a match by hand isn't blocked by such a time either.
+    const [match] = await prisma.match.findMany({
+      where: { draw: { eventId: event.id } },
+      take: 1,
+    });
+    const court = await prisma.court.findFirstOrThrow({
+      where: { venue: { tournaments: { some: { id: t.id } } } },
+    });
+    await prisma.courtSlot.create({
+      data: {
+        tournamentId: t.id,
+        courtId: court.id,
+        startsAt: new Date('2027-03-13T16:00:00Z'),
+        endsAt: new Date('2027-03-13T16:30:00Z'),
+      },
+    });
+    await moveMatch(actor, match!.id, { courtId: court.id, startsAt: '2027-03-13T17:00' }, meta);
+    expect(await prisma.courtSlot.count({ where: { tournamentId: t.id, matchId: null } })).toBe(0);
+  });
+});
+
+describe('expected knockout rounds (D121)', () => {
+  async function hybrid(extra: Record<string, unknown> = {}) {
+    const actor = await admin();
+    const made = await setup('HYBRID_ROUND_ROBIN_KNOCKOUT', 8, { knockoutSize: 4, ...extra });
+    await generateDraw(actor, made.event.id, meta, seededRng(2));
+    await publishDraws(actor, made.event.id, true, meta);
+    await proposeTournamentSchedule(actor, made.t.id, {}, meta);
+    return { actor, ...made };
+  }
+
+  it('places the semi-finals and final after the group stage, with who meets whom', async () => {
+    const { t, event } = await hybrid();
+    const [category] = await expectedKnockout(t.id, 'en');
+    expect(category).toMatchObject({ eventId: event.id });
+    expect(category!.rounds.map((r) => r.name)).toEqual(['Semi-final', 'Final']);
+    // Paired by ranking (D123): 1 vs 4 and 2 vs 3, with 1 and 2 on opposite sides.
+    expect(category!.rounds[0]!.matches).toEqual([
+      { a: '1st', b: '4th' },
+      { a: '2nd', b: '3rd' },
+    ]);
+    expect(category!.rounds[1]!.matches).toEqual([{ a: 'Winners of the round before', b: null }]);
+    // Not before the last group match is over, and the final after the semi-finals.
+    const lastGroupEnd = Math.max(
+      ...(await prisma.courtSlot.findMany({ where: { tournamentId: t.id } })).map((s) =>
+        s.endsAt.getTime(),
+      ),
+    );
+    expect(category!.rounds[0]!.from.getTime()).toBeGreaterThanOrEqual(lastGroupEnd);
+    expect(category!.rounds[1]!.from.getTime()).toBeGreaterThanOrEqual(
+      category!.rounds[0]!.until.getTime(),
+    );
+    // Dutch wording.
+    expect((await expectedKnockout(t.id, 'nl'))[0]!.rounds[0]!.matches[0]!.a).toBe('1e');
+    // Nothing was stored.
+    expect(await prisma.match.count({ where: { draw: { stage: 'KNOCKOUT' } } })).toBe(0);
+  });
+
+  it('stops when the real knockout exists, or a group match has no time yet', async () => {
+    const { actor, t, event } = await hybrid();
+    const slot = await prisma.courtSlot.findFirstOrThrow({ where: { tournamentId: t.id } });
+    await prisma.courtSlot.delete({ where: { id: slot.id } });
+    expect(await expectedKnockout(t.id, 'en')).toEqual([]);
+    await proposeTournamentSchedule(actor, t.id, { mode: 'remaining' }, meta);
+    expect(await expectedKnockout(t.id, 'en')).toHaveLength(1);
+    await playAll(actor, event.id);
+    await createKnockoutFromGroups(actor, event.id, meta);
+    expect(await expectedKnockout(t.id, 'en')).toEqual([]);
+  });
+
+  it('can be switched off per tournament, by those who manage it', async () => {
+    const { actor, t } = await hybrid();
+    const nosy = await createPlayer();
+    const outsider = (await actorFromWebToken(
+      (await createWebSession(nosy.userId, meta, true)).token,
+    ))!;
+    await expect(setExpectedKnockout(outsider, t.id, false, meta)).rejects.toMatchObject({
+      code: 'notFound',
+    });
+    await setExpectedKnockout(actor, t.id, false, meta);
+    expect(await expectedKnockout(t.id, 'en')).toEqual([]);
+    expect(await prisma.auditLog.count({ where: { action: 'schedule.expectedKnockout' } })).toBe(1);
+    await setExpectedKnockout(actor, t.id, true, meta);
+    expect(await expectedKnockout(t.id, 'en')).toHaveLength(1);
+  });
+
+  it('shows players only their own categories, and only once the schedule is published', async () => {
+    const { actor, t, event, players } = await hybrid();
+    expect(await publicExpectedKnockout('utrecht-open', 'en')).toEqual([]);
+    expect(await expectedKnockoutOfPlayers([players[0]!.profile.id], 'en')).toEqual([]);
+    await publishSchedule(actor, t.id, true, meta);
+    expect(await publicExpectedKnockout('utrecht-open', 'en')).toHaveLength(1);
+    const mine = await expectedKnockoutOfPlayers([players[0]!.profile.id], 'en');
+    expect(mine).toMatchObject([
+      { tournament: { slug: 'utrecht-open' }, categories: [{ eventId: event.id }] },
+    ]);
+    // Someone who plays elsewhere sees nothing.
+    const other = await createPlayer();
+    const profile = await prisma.playerProfile.findUniqueOrThrow({
+      where: { userId: other.userId },
+    });
+    expect(await expectedKnockoutOfPlayers([profile.id], 'en')).toEqual([]);
+  });
+
+  it('pairs the real knockout by ranking: 1 vs 8, 4 vs 5, 2 vs 7, 3 vs 6 (D123)', async () => {
+    const actor = await admin();
+    const { t, event } = await setup('HYBRID_ROUND_ROBIN_KNOCKOUT', 8, { knockoutSize: 8 });
+    await generateDraw(actor, event.id, meta, seededRng(5));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    // Eight qualifiers: the expected rows already say who meets whom.
+    const [category] = await expectedKnockout(t.id, 'en');
+    expect(category!.rounds.map((r) => r.name)).toEqual(['Quarter-final', 'Semi-final', 'Final']);
+    expect(category!.rounds[0]!.matches).toEqual([
+      { a: '1st', b: '8th' },
+      { a: '4th', b: '5th' },
+      { a: '2nd', b: '7th' },
+      { a: '3rd', b: '6th' },
+    ]);
+    await playAll(actor, event.id);
+    await createKnockoutFromGroups(actor, event.id, meta);
+    // The real quarter-finals are those pairs: the seeds are the ranks.
+    const first = await prisma.match.findMany({
+      where: { draw: { eventId: event.id, stage: 'KNOCKOUT' }, round: 1 },
+      orderBy: { matchNumber: 'asc' },
+      include: { entryA: true, entryB: true },
+    });
+    expect(first.map((m) => [m.entryA!.seed, m.entryB!.seed])).toEqual([
+      [1, 8],
+      [4, 5],
+      [2, 7],
+      [3, 6],
+    ]);
+  });
+});
+
+describe('start needs a court and time (D126)', () => {
+  it('refuses a match with no court, and starts it once it is placed', async () => {
+    const actor = await admin();
+    const { t, event } = await setup('ROUND_ROBIN', 4);
+    await generateDraw(actor, event.id, meta, seededRng(1));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    const match = await prisma.match.findFirstOrThrow({
+      where: { draw: { eventId: event.id } },
+    });
+    await unscheduleMatch(actor, match.id, meta);
+    await expect(startMatch(actor, match.id, meta)).rejects.toMatchObject({
+      code: 'matchNotScheduled',
+    });
+    const court = await prisma.court.findFirstOrThrow({
+      where: { venue: { tournaments: { some: { id: t.id } } }, number: 2 },
+    });
+    await moveMatch(actor, match.id, { courtId: court.id, startsAt: '2027-03-13T16:00' }, meta);
+    await startMatch(actor, match.id, meta);
+    expect(await prisma.match.findUniqueOrThrow({ where: { id: match.id } })).toMatchObject({
+      status: 'IN_PROGRESS',
+    });
+  });
+});
+
+describe('semi-finals paired by seed (D127)', () => {
+  const lose = {
+    games: [
+      [10, 21],
+      [12, 21],
+    ],
+  };
+  async function quarterFinals(off = false) {
+    const actor = await admin();
+    const { t, event } = await setup('HYBRID_ROUND_ROBIN_KNOCKOUT', 8, { knockoutSize: 8 });
+    await generateDraw(actor, event.id, meta, seededRng(5));
+    await publishDraws(actor, event.id, true, meta);
+    await proposeTournamentSchedule(actor, t.id, {}, meta);
+    if (off) await setSemiPairing(actor, t.id, event.id, false, meta);
+    await playAll(actor, event.id);
+    await createKnockoutFromGroups(actor, event.id, meta);
+    const ko = { draw: { eventId: event.id, stage: 'KNOCKOUT' } };
+    const qf = await prisma.match.findMany({
+      where: { ...ko, round: 1 },
+      orderBy: { matchNumber: 'asc' },
+    });
+    const semis = () =>
+      prisma.match.findMany({
+        where: { ...ko, round: 2 },
+        orderBy: { matchNumber: 'asc' },
+        include: { entryA: true, entryB: true },
+      });
+    const seeds = async () =>
+      (await semis()).map((m) => [m.entryA?.seed ?? null, m.entryB?.seed ?? null]);
+    return { actor, t, event, qf, seeds, semis };
+  }
+
+  it('waits for the last quarter-final, then pairs best v worst and 2nd v 3rd', async () => {
+    const { actor, qf, seeds } = await quarterFinals();
+    // Seed 8 beats seed 1; 4, 2 and 3 win: the four left are 8, 4, 2, 3.
+    await recordResult(actor, qf[0]!.id, lose, meta);
+    await recordResult(actor, qf[1]!.id, win, meta);
+    await recordResult(actor, qf[2]!.id, win, meta);
+    expect(await seeds()).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+    await recordResult(actor, qf[3]!.id, win, meta);
+    // A fixed bracket would give 8 v 4 and 2 v 3.
+    expect(await seeds()).toEqual([
+      [2, 8],
+      [3, 4],
+    ]);
+  });
+
+  it('re-pairs on a correction until a semi-final has started', async () => {
+    const { actor, qf, seeds, semis } = await quarterFinals();
+    for (const m of qf) await recordResult(actor, m.id, win, meta); // 1, 4, 2, 3
+    expect(await seeds()).toEqual([
+      [1, 4],
+      [2, 3],
+    ]);
+    await recordResult(actor, qf[0]!.id, lose, meta); // 8 instead of 1
+    expect(await seeds()).toEqual([
+      [2, 8],
+      [3, 4],
+    ]);
+    // The winners now point at their new semi-final.
+    const moved = await prisma.match.findUniqueOrThrow({ where: { id: qf[0]!.id } });
+    expect(moved.nextMatchId).toBe((await semis())[0]!.id);
+    const [semi] = await semis();
+    await prisma.match.update({ where: { id: semi!.id }, data: { status: 'IN_PROGRESS' } });
+    await expect(recordResult(actor, qf[0]!.id, win, meta)).rejects.toMatchObject({
+      code: 'nextMatchPlayed',
+    });
+  });
+
+  it('keeps the fixed bracket when the category switches it off', async () => {
+    const { actor, qf, seeds } = await quarterFinals(true);
+    await recordResult(actor, qf[0]!.id, lose, meta);
+    expect((await seeds())[0]).toEqual([8, null]);
+    for (const m of qf.slice(1)) await recordResult(actor, m.id, win, meta);
+    expect(await seeds()).toEqual([
+      [8, 4],
+      [2, 3],
+    ]);
+  });
+
+  it('swaps a team between the semi-finals by hand, and keeps it after a correction (D130)', async () => {
+    const { actor: admin1, qf, seeds, semis } = await quarterFinals();
+    const actor = await owner();
+    await expect(
+      swapSemiTeams(
+        admin1,
+        (await semis())[0]!.id,
+        { side: 'B', otherMatchId: (await semis())[1]!.id, otherSide: 'A' },
+        meta,
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    for (const m of qf) await recordResult(actor, m.id, win, meta); // 1 v 4, 2 v 3
+    const [s1, s2] = await semis();
+    // Swap seed 4 (semi 1, side B) with seed 2 (semi 2, side A).
+    await swapSemiTeams(actor, s1!.id, { side: 'B', otherMatchId: s2!.id, otherSide: 'A' }, meta);
+    expect(await seeds()).toEqual([
+      [1, 2],
+      [4, 3],
+    ]);
+    // The quarter-final winners follow their team: correcting one keeps the arrangement.
+    const two = qf.find((m) => m.matchNumber === 3)!;
+    const moved = await prisma.match.findUniqueOrThrow({ where: { id: two.id } });
+    expect(moved.nextMatchId).toBe(s1!.id);
+    expect(await prisma.auditLog.count({ where: { action: 'match.swapTeams' } })).toBe(1);
+    // Not once a semi-final has started, and not across rounds.
+    await expect(
+      swapSemiTeams(actor, s1!.id, { side: 'A', otherMatchId: qf[0]!.id, otherSide: 'A' }, meta),
+    ).rejects.toMatchObject({ code: 'validation' });
+    await prisma.match.update({ where: { id: s2!.id }, data: { status: 'IN_PROGRESS' } });
+    await expect(
+      swapSemiTeams(actor, s1!.id, { side: 'A', otherMatchId: s2!.id, otherSide: 'A' }, meta),
+    ).rejects.toMatchObject({ code: 'nextMatchPlayed' });
+  });
+
+  it('offers the swap on both semi-finals of the desk, until one has started (D130)', async () => {
+    const { actor, t, qf } = await quarterFinals();
+    for (const m of qf) await recordResult(actor, m.id, win, meta);
+    // Only owners get the swap.
+    expect((await openDesk(actor, t.id)).items.filter((i) => i.swap)).toHaveLength(0);
+    const { items } = await openDesk(await owner(), t.id);
+    const semi = items.filter((i) => i.swap);
+    expect(semi).toHaveLength(2);
+    expect(semi[0]!.swap!.otherId).toBe(semi[1]!.id);
+    expect(semi[0]!.swap!.mine.map((o) => o.side)).toEqual(['A', 'B']);
+  });
+
+  it('lets a played semi-final be corrected while the final has not started (D131)', async () => {
+    const { actor, qf, semis } = await quarterFinals();
+    for (const m of qf) await recordResult(actor, m.id, win, meta);
+    const [s1] = await semis();
+    await recordResult(actor, s1!.id, win, meta);
+    await recordResult(actor, s1!.id, lose, meta);
+    expect(await prisma.match.findUniqueOrThrow({ where: { id: s1!.id } })).toMatchObject({
+      winnerEntryId: s1!.entryBId,
+    });
   });
 });

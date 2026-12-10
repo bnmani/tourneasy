@@ -7,6 +7,7 @@ import {
   calendarTournaments,
   decodeCursor,
   encodeCursor,
+  featuredTournaments,
   followPlayer,
   getPublicClub,
   getPublicPlayer,
@@ -200,5 +201,18 @@ describe('publicJson', () => {
       { a: 1 },
     );
     expect(second.status).toBe(304);
+  });
+});
+
+describe('featuredTournaments', () => {
+  it('shows finished tournaments only while nothing is current or upcoming', async () => {
+    const past = { startsOn: new Date('2026-11-21'), endsOn: new Date('2026-11-21') };
+    await tournament('Last Season', { ...past, status: 'FINISHED' });
+    await tournament('Put Away', { ...past, status: 'ARCHIVED' });
+    const names = async () => (await featuredTournaments(6, NOW)).map((t) => t.name);
+    expect(await names()).toEqual(['Last Season']);
+
+    await tournament('Next One');
+    expect(await names()).toEqual(['Next One']);
   });
 });

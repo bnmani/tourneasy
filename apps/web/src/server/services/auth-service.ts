@@ -20,6 +20,7 @@ import type { z } from 'zod';
 import { sendMailSafely } from '../email/mailer';
 import { renderEmail } from '../email/templates';
 import { writeAudit } from '../lib/audit';
+import { nextMemberNumber } from '../lib/member-number';
 import { hashToken, randomToken } from '../lib/crypto';
 import { AppError, validationError } from '../lib/errors';
 import { burnPasswordCheck, hashPassword, verifyPassword } from '../lib/password';
@@ -72,9 +73,7 @@ export async function signUp(
       });
       let memberNumber = claimable?.memberNumber;
       if (!memberNumber) {
-        const [row] = await tx.$queryRaw<{ value: bigint }[]>`
-          SELECT nextval('member_number_seq') AS value`;
-        memberNumber = `TE${row!.value.toString()}`;
+        memberNumber = await nextMemberNumber(tx);
       }
       const profileFields = {
         firstName: data.firstName,
@@ -268,7 +267,11 @@ export async function verifyEmail(input: unknown): Promise<{ userId: string }> {
 
 // ── Passwords ──────────────────────────────────────────────────────────────────────
 
-/** Always succeeds from the caller's view, so it can't be used to discover accounts. */
+/**
+ * Sends the reset link, or says no account uses this email (D117: sign-up already tells which
+ * emails have an account, so hiding it here only confused players). Rate limits come first,
+ * so it can't be used to test many addresses.
+ */
 export async function requestPasswordReset(input: unknown, meta: RequestMeta): Promise<void> {
   const { email } = parse(forgotPasswordSchema, input);
   await enforce(`reset:ip:${meta.ip ?? 'unknown'}`, LIMITS.passwordResetPerIp);
@@ -278,6 +281,8 @@ export async function requestPasswordReset(input: unknown, meta: RequestMeta): P
     where: { email },
     include: { playerProfile: { select: { firstName: true } } },
   });
+  // Same answer whether or not an account exists, so the form can't be used to find out who
+  // has one (the rate limits above still count).
   if (!user || !user.isActive || user.deletedAt || user.anonymisedAt) return;
 
   const token = randomToken();

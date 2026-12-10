@@ -1,5 +1,5 @@
 /**
- * Results (Phase 6c, D57): badminton game scores, standings with tie-breaks, Swiss pairing.
+ * Results (Phase 6c, D57): badminton game scores, standings with tie-breaks.
  *
  * A game is won by the first side to `pointsToWin` with a two-point lead; at deuce play goes
  * on until a two-point lead or the cap (21 → 30): 21-19, 24-22, 30-29 and 30-28 are valid,
@@ -47,7 +47,7 @@ export type ResultForStandings = {
   b: string;
   winner: string | null;
   games: Game[];
-  /** Walkover: counts as a win for the winner in straight games, no points. */
+  /** Walkover: a win for the winner in straight games, with the full score (21-0 per game). */
   walkover?: boolean;
 };
 
@@ -62,7 +62,11 @@ export type Standing = {
   pointsAgainst: number;
 };
 
-function tally(ids: string[], results: ResultForStandings[], rules: Pick<ScoringRules, 'bestOf'>) {
+function tally(
+  ids: string[],
+  results: ResultForStandings[],
+  rules: Pick<ScoringRules, 'bestOf' | 'pointsToWin'>,
+) {
   const rows = new Map<string, Standing>(
     ids.map((id) => [
       id,
@@ -88,9 +92,14 @@ function tally(ids: string[], results: ResultForStandings[], rules: Pick<Scoring
     (aWon ? ra : rb).won += 1;
     (aWon ? rb : ra).lost += 1;
     if (r.walkover) {
+      // Walkover (D125): the winner is credited the full score of every game they would have
+      // needed (21-0 each), so the points and games reflect a win.
       const needed = Math.ceil(rules.bestOf / 2);
+      const full = needed * rules.pointsToWin;
       (aWon ? ra : rb).gamesFor += needed;
       (aWon ? rb : ra).gamesAgainst += needed;
+      (aWon ? ra : rb).pointsFor += full;
+      (aWon ? rb : ra).pointsAgainst += full;
       continue;
     }
     for (const [pa, pb] of r.games) {
@@ -117,7 +126,7 @@ function tally(ids: string[], results: ResultForStandings[], rules: Pick<Scoring
 export function standings(
   ids: string[],
   results: ResultForStandings[],
-  rules: Pick<ScoringRules, 'bestOf'> = { bestOf: 3 },
+  rules: Pick<ScoringRules, 'bestOf' | 'pointsToWin'> = { bestOf: 3, pointsToWin: 21 },
 ): Standing[] {
   const rows = tally(ids, results, rules);
   const mutual = (x: string, y: string) =>
@@ -145,43 +154,6 @@ export function standings(
     );
   }
   return out;
-}
-
-/**
- * Next Swiss round: entries in standings order are paired top-down with the highest one they
- * haven't met; with an odd number the lowest entry without an earlier bye rests.
- */
-export function swissPairing(
-  order: string[],
-  played: (a: string, b: string) => boolean,
-  hadBye: Set<string>,
-): { pairs: [string, string][]; bye: string | null } {
-  const list = [...order];
-  let bye: string | null = null;
-  if (list.length % 2 === 1) {
-    const candidate = [...list].reverse().find((id) => !hadBye.has(id)) ?? list[list.length - 1]!;
-    bye = candidate;
-    list.splice(list.indexOf(candidate), 1);
-  }
-  // Backtracking keeps it rematch-free whenever that is possible.
-  const solve = (rest: string[]): [string, string][] | null => {
-    if (rest.length === 0) return [];
-    const [first, ...others] = rest;
-    for (const opp of others) {
-      if (played(first!, opp)) continue;
-      const tail = solve(others.filter((o) => o !== opp));
-      if (tail) return [[first!, opp], ...tail];
-    }
-    return null;
-  };
-  const pairs =
-    solve(list) ??
-    // Everyone has met: fall back to plain top-down pairs.
-    list.reduce<[string, string][]>(
-      (acc, id, i) => (i % 2 === 0 ? [...acc, [id, list[i + 1]!]] : acc),
-      [],
-    );
-  return { pairs, bye };
 }
 
 export const KO_SCORING_FROM = ['KO', 'QF', 'SF', 'F'] as const;

@@ -56,7 +56,6 @@ export const DRAW_TYPES = [
   'KNOCKOUT',
   'DOUBLE_KNOCKOUT',
   'ROUND_ROBIN',
-  'SWISS',
   'GROUPS_KNOCKOUT',
   'HYBRID_ROUND_ROBIN_KNOCKOUT',
 ] as const;
@@ -251,6 +250,11 @@ export const tournamentSchema = z
     contactName: optionalPersonNameSchema(120),
     contactEmail: optionalEmail,
     contactPhone: optionalPhone,
+    /** WhatsApp group or community invite link, for entered players only (D111). */
+    whatsappUrl: optionalUrl.refine(
+      (v) => !v || /^https:\/\/(chat\.whatsapp\.com|whatsapp\.com\/channel)\//i.test(v),
+      'whatsappUrl',
+    ),
     descriptionNl: optionalText(5000),
     descriptionEn: optionalText(5000),
     partnerPaymentMode: z.enum(PARTNER_PAYMENT_MODES).default('EACH_PAYS_OWN_SHARE'),
@@ -291,23 +295,39 @@ export const tournamentSchema = z
       });
     const issue = (path: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [path], message });
-    if (v.endsOn < v.startsOn) issue('endsOn', 'endBeforeStart');
-    if (v.registrationClosesAt <= v.registrationOpensAt)
-      issue('registrationClosesAt', 'deadlineOrder');
+    // These checks also run when a date failed its own check: compare real dates only.
+    const [startsOn, endsOn, opens, closes, withdraw] = [
+      v.startsOn,
+      v.endsOn,
+      v.registrationOpensAt,
+      v.registrationClosesAt,
+      v.withdrawalDeadline,
+    ].map((d: unknown) => (d instanceof Date ? d.getTime() : NaN)) as [
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+    if (endsOn < startsOn) issue('endsOn', 'endBeforeStart');
+    if (closes <= opens) issue('registrationClosesAt', 'deadlineOrder');
     // Entries close before the first day starts (Dutch midnight ≈ start date 00:00 UTC − 1/2 h).
-    if (v.registrationClosesAt.getTime() > v.startsOn.getTime())
-      issue('registrationClosesAt', 'deadlineAfterStart');
-    if (v.withdrawalDeadline.getTime() > v.startsOn.getTime())
-      issue('withdrawalDeadline', 'deadlineAfterStart');
+    if (closes > startsOn) issue('registrationClosesAt', 'deadlineAfterStart');
+    if (withdraw > startsOn) issue('withdrawalDeadline', 'deadlineAfterStart');
     // Withdrawing is only possible while entries are open (draws are made after closing).
-    if (v.withdrawalDeadline > v.registrationClosesAt)
-      issue('withdrawalDeadline', 'withdrawalAfterClose');
+    if (withdraw > closes) issue('withdrawalDeadline', 'withdrawalAfterClose');
   })
   .transform(({ bundlePrices, ...v }) => ({
     ...v,
     bundlePricesCents: bundlePrices.filter((p): p is number => p !== undefined),
   }));
 export type TournamentInput = z.infer<typeof tournamentSchema>;
+
+/** One sponsor of a tournament (D146); the logo file is checked separately. */
+export const sponsorSchema = z.object({
+  name: z.string().trim().min(1).max(80),
+  url: optionalUrl,
+});
 
 export const tournamentStatusSchema = z.object({ status: z.enum(TOURNAMENT_STATUSES) });
 
@@ -337,7 +357,7 @@ export const eventSchema = z
     knockoutSize: optionalInt(4, 32),
     bestOf: z.coerce
       .number()
-      .refine((n) => [1, 3, 5].includes(n), 'invalid')
+      .refine((n) => [1, 3].includes(n), 'invalid')
       .default(3),
     pointsToWin: z.coerce
       .number()
@@ -350,7 +370,7 @@ export const eventSchema = z
       emptyToUndefined,
       z.coerce
         .number()
-        .refine((n) => [1, 3, 5].includes(n), 'invalid')
+        .refine((n) => [1, 3].includes(n), 'invalid')
         .optional(),
     ),
     koPointsToWin: z.preprocess(
@@ -363,11 +383,11 @@ export const eventSchema = z
     koPointsCap: optionalInt(11, 40),
     /** Rest between a player's matches in this category; empty = the tournament's (D56). */
     restMinutes: optionalInt(0, 180),
-    /** Prize places: winner and runner-up (2), or also third place (3). */
+    /** Prize places: winner and runner-up (2, the default), or also third place (3). */
     prizePlaces: z.coerce
       .number()
       .refine((n) => n === 2 || n === 3, 'invalid')
-      .default(3),
+      .default(2),
     isOpen: z.boolean().default(true),
   })
   .superRefine((v, ctx) => {
@@ -399,7 +419,7 @@ export const eventSchema = z
     if (v.koScoringFrom) {
       const twoStage =
         v.drawType === 'GROUPS_KNOCKOUT' || v.drawType === 'HYBRID_ROUND_ROBIN_KNOCKOUT';
-      const hasKnockout = v.drawType !== 'ROUND_ROBIN' && v.drawType !== 'SWISS';
+      const hasKnockout = v.drawType !== 'ROUND_ROBIN';
       if (!hasKnockout || (v.koScoringFrom === 'KO' && !twoStage))
         ctx.addIssue({ code: 'custom', path: ['koScoringFrom'], message: 'invalid' });
       if ((v.koPointsCap ?? 30) < (v.koPointsToWin ?? 21))
@@ -466,7 +486,15 @@ export const PLAYER_CSV_COLUMNS = [
 // ── Site appearance ────────────────────────────────────────────────────────────
 
 /** Site themes (D42): `midnight` is the default; admins can switch to the others. */
-export const SITE_THEMES = ['midnight', 'teal', 'aqua', 'night'] as const;
+export const SITE_THEMES = [
+  'midnight',
+  'teal',
+  'aqua',
+  'night',
+  'sporty',
+  'light',
+  'dark',
+] as const;
 export type SiteTheme = (typeof SITE_THEMES)[number];
 export const DEFAULT_SITE_THEME: SiteTheme = 'midnight';
 

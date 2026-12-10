@@ -159,7 +159,10 @@ export async function listPublicTournaments(
   );
 }
 
-/** Current and upcoming tournaments for the home page carousel. */
+/**
+ * Current and upcoming tournaments for the home page carousel; when there are none, the latest
+ * finished ones, so the page is not empty between tournaments.
+ */
 export async function featuredTournaments(limit = 6, now = new Date()) {
   const rows = await prisma.tournament.findMany({
     where: { ...PUBLISHED, endsOn: { gte: todayDate(now) } },
@@ -167,7 +170,15 @@ export async function featuredTournaments(limit = 6, now = new Date()) {
     take: limit,
     select: summarySelect,
   });
-  return rows.map((r) => toSummary(r, now));
+  const shown = rows.length
+    ? rows
+    : await prisma.tournament.findMany({
+        where: { ...PUBLISHED, status: 'FINISHED' },
+        orderBy: [{ endsOn: 'desc' }, { name: 'asc' }],
+        take: limit,
+        select: summarySelect,
+      });
+  return shown.map((r) => toSummary(r, now));
 }
 
 /** Tournaments from the start of this month for `months` months, for the calendar page. */
@@ -499,7 +510,7 @@ export async function upcomingMatchesOf(memberNumber: string, locale: 'nl' | 'en
 }
 
 /** Coming matches of the players I follow (still public), per player, for my dashboard (D81). */
-export async function followedMatches(actor: Actor) {
+export async function followedMatches(actor: Actor, locale = actor.locale) {
   const rows = await prisma.playerFollow.findMany({
     where: { followerUserId: actor.userId, followed: publicPlayerWhere() },
     take: 200,
@@ -508,7 +519,7 @@ export async function followedMatches(actor: Actor) {
   const players = rows.map((r) => r.followed);
   const matches = await matchesOfPlayers(
     players.map((p) => p.id),
-    actor.locale,
+    locale,
     { upcoming: true },
   );
   return players
@@ -520,6 +531,7 @@ export async function followedMatches(actor: Actor) {
 
 const clubSelect = (now: Date) =>
   ({
+    id: true,
     slug: true,
     name: true,
     shortName: true,
@@ -532,6 +544,7 @@ const clubSelect = (now: Date) =>
 
 function toClub(c: Prisma.ClubGetPayload<{ select: ReturnType<typeof clubSelect> }>): PublicClub {
   return {
+    id: c.id,
     slug: c.slug,
     name: c.name,
     shortName: c.shortName,
@@ -565,6 +578,16 @@ export async function listPublicClubs(
     prisma.club.count({ where }),
   ]);
   return paged(rows.map(toClub), total, { offset, limit: query.limit });
+}
+
+/** Active skill levels, lowest rank first. Used by the app's profile form. */
+export async function listPublicLevels() {
+  const rows = await prisma.levelClass.findMany({
+    where: { isActive: true },
+    orderBy: { rank: 'asc' },
+    select: { id: true, code: true, name: true },
+  });
+  return rows;
 }
 
 export async function getPublicClub(slug: string, now = new Date()) {

@@ -16,7 +16,12 @@ import type { RequestMeta } from '../lib/request-meta';
 import { parseInput } from '../lib/validation';
 import { toXlsxBook } from '../lib/xlsx';
 import { getGateway } from '../payments/gateway';
-import { assertCanManageTournament, assertOwner, canManageTournament } from './permissions';
+import {
+  assertAdmin,
+  assertCanManageTournament,
+  assertOwner,
+  canManageTournament,
+} from './permissions';
 import { getPricing } from './pricing-service';
 import type { Actor } from './session-service';
 
@@ -594,6 +599,190 @@ export async function foodOrders(actor: Actor, tournamentId: string, now = new D
     totals: [...totals.values()],
     closed,
     revenueCents: orders.filter((o) => o.status === 'PAID').reduce((n, o) => n + o.totalCents, 0),
+  };
+}
+
+/**
+ * Orders still to hand out, for the Food & drink tab: paid, or to pay at pickup. Orders with an
+ * online payment still under way don't count yet.
+ */
+/**
+ * Who a "your food is ready" message goes to: account holders with an order that still has to
+ * be handed out. Desk orders for a guest belong to the organiser who added them, so not those.
+ */
+export async function foodMessageRecipients(tournamentId: string, now = new Date()) {
+  const rows = await prisma.foodOrder.findMany({
+    where: { tournamentId, collectedAt: null, guestName: null, ...liveOrder(now) },
+    distinct: ['userId'],
+    select: { userId: true },
+  });
+  return rows.map((r) => r.userId);
+}
+
+export async function foodToCollectCount(actor: Actor, tournamentId: string) {
+  await assertCanManageTournament(actor, tournamentId);
+  return prisma.foodOrder.count({
+    where: {
+      tournamentId,
+      collectedAt: null,
+      OR: [{ status: 'PAID' }, { status: 'PENDING', stripePaymentIntentId: null }],
+    },
+  });
+}
+
+/**
+ * A player's own food orders across tournaments, for the admin player page. Desk orders added
+ * for guests are not theirs (D107): they're saved under the organiser's account, so a player
+ * without an account has none here. Abandoned online checkouts are left out.
+ */
+export async function foodOrdersOfUser(actor: Actor | null, userId: string, now = new Date()) {
+  assertAdmin(actor);
+  const orders = await prisma.foodOrder.findMany({
+    where: {
+      userId,
+      guestName: null,
+      OR: [...(liveOrder(now).OR ?? []), { status: { in: ['CANCELLED', 'REFUNDED'] } }],
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+    include: { lines: true, tournament: { select: { name: true, slug: true } } },
+  });
+  return orders.map((o) => ({
+    id: o.id,
+    orderNumber: o.orderNumber,
+    status: o.status,
+    online: !!o.stripePaymentIntentId,
+    totalCents: o.totalCents,
+    collectedAt: o.collectedAt,
+    createdAt: o.createdAt,
+    tournament: o.tournament,
+    lines: o.lines.map((l) => ({ name: l.name, quantity: l.quantity })),
+  }));
+}
+
+/**
+ * The player's own food orders for their account, shown under their tournament: paid, or to pay
+ * at pickup, collected or not. Desk orders for guests aren't theirs (D107). The pickup QR code
+ * is only there while the order is still to collect.
+ */
+export async function myFoodOrders(actor: Actor) {
+  const orders = await prisma.foodOrder.findMany({
+    where: {
+      userId: actor.userId,
+      guestName: null,
+      OR: [{ status: 'PAID' }, { status: 'PENDING', stripePaymentIntentId: null }],
+    },
+    orderBy: { createdAt: 'asc' },
+    take: 100,
+    include: {
+      lines: true,
+      tournament: { select: { name: true, slug: true, foodPickupInfo: true } },
+    },
+  });
+  return Promise.all(
+    orders.map(async (o) => ({
+      id: o.id,
+      orderNumber: o.orderNumber,
+      status: o.status,
+      collected: !!o.collectedAt,
+      totalCents: o.totalCents,
+      qrSvg: o.collectedAt ? null : await pickupQr(o.orderNumber),
+      tournament: o.tournament,
+      lines: o.lines.map((l) => ({ name: l.name, quantity: l.quantity })),
+    })),
+  );
+}
+
+/** The pickup QR as a PNG data URL, for the app (it shows images, not SVG). */
+const pickupQrPng = (orderNumber: string) =>
+  QRCode.toDataURL(orderNumber, { margin: 1, errorCorrectionLevel: 'M', width: 480 });
+
+/**
+ * The app's Food tab: the tournaments the player entered where food can be ordered now, and the
+ * player's own orders. The app shows the tab only when one of the two has something. An order's
+ * pickup QR is there while it is still to collect.
+ */
+export async function myFood(actor: Actor, now = new Date()) {
+  const entered = await prisma.registrationParticipant.findMany({
+    where: {
+      active: true,
+      player: { userId: actor.userId },
+      registration: { status: { in: ['PENDING', 'CONFIRMED', 'WAITLISTED'] } },
+    },
+    select: { registration: { select: { event: { select: { tournamentId: true } } } } },
+  });
+  const enteredIds = [...new Set(entered.map((e) => e.registration.event.tournamentId))];
+  const candidates = enteredIds.length
+    ? await prisma.tournament.findMany({
+        where: {
+          id: { in: enteredIds },
+          isPublished: true,
+          deletedAt: null,
+          foodOrderingOn: true,
+          foodCutoffAt: { gt: now },
+        },
+        orderBy: { startsOn: 'asc' },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          startsOn: true,
+          foodCutoffAt: true,
+          foodPickupInfo: true,
+        },
+      })
+    : [];
+  const open = [];
+  for (const t of candidates) if (await foodAllowed(t.id)) open.push(t);
+  const openIds = new Set(open.map((t) => t.id));
+
+  const orders = await prisma.foodOrder.findMany({
+    where: {
+      userId: actor.userId,
+      guestName: null,
+      // Paid, or to pay at pickup. An online payment that never finished isn't an order.
+      OR: [{ status: 'PAID' }, { status: 'PENDING', stripePaymentIntentId: null }],
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 100,
+    include: {
+      lines: true,
+      tournament: { select: { id: true, slug: true, name: true, foodPickupInfo: true } },
+    },
+  });
+
+  return {
+    tournaments: open.map((t) => ({
+      slug: t.slug,
+      name: t.name,
+      startsOn: t.startsOn,
+      orderBy: t.foodCutoffAt,
+      pickupInfo: t.foodPickupInfo,
+    })),
+    orders: await Promise.all(
+      orders.map(async (o) => ({
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        payAtPickup: o.status === 'PENDING',
+        collectedAt: o.collectedAt,
+        paidAt: o.paidAt,
+        createdAt: o.createdAt,
+        totalCents: o.totalCents,
+        tournament: {
+          slug: o.tournament.slug,
+          name: o.tournament.name,
+          pickupInfo: o.tournament.foodPickupInfo,
+          orderingOpen: openIds.has(o.tournament.id),
+        },
+        lines: o.lines.map((l) => ({
+          name: l.name,
+          quantity: l.quantity,
+          unitPriceCents: l.unitPriceCents,
+        })),
+        qrPng: o.collectedAt ? null : await pickupQrPng(o.orderNumber),
+      })),
+    ),
   };
 }
 

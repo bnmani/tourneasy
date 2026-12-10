@@ -82,6 +82,37 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         ],
       },
       {
+        id: 'formats',
+        title: 'Speelsystemen',
+        blocks: [
+          {
+            p: 'Elk onderdeel heeft een eigen speelsysteem. Op de toernooipagina zie je welk.',
+          },
+          {
+            ul: [
+              '**Knock-out**: wie verliest, ligt eruit. Geplaatste spelers worden uit elkaar gehouden, en is het schema niet vol, dan krijgen de hoogst geplaatsten een bye in de eerste ronde.',
+              '**Dubbele knock-out**: je ligt eruit na twee nederlagen. Na de eerste speel je verder in het verliezersschema, en de winnaars van beide schema’s treffen elkaar in de finale.',
+              '**Poule (round robin)**: iedereen speelt tegen iedereen en de ranglijst beslist.',
+              '**Poules + knock-out**: eerst speelt iedereen tegen iedereen in een kleine poule, daarna spelen de besten uit elke poule een knock-out.',
+              '**Hybride: round robin + knock-out**: iedereen speelt een vast aantal wedstrijden tegen willekeurige tegenstanders, alles telt voor één klassement, en de besten gaan door naar een knock-out.',
+            ],
+          },
+          {
+            p: '**Zo werkt de ranglijst** (poules, round robin en hybride):',
+          },
+          {
+            ul: [
+              'De meeste gewonnen wedstrijden staat bovenaan.',
+              'Twee gelijk: de onderlinge wedstrijd beslist.',
+              'Drie of meer gelijk: verschil in games, dan verschil in punten, dan de onderlinge wedstrijd.',
+            ],
+          },
+          {
+            p: 'Een wedstrijd is **1 game** of **best of 3**. Een game win je met twee punten verschil, tot een maximum, bijvoorbeeld 21 punten met een maximum van 30. Sommige onderdelen tellen de latere rondes anders, bijvoorbeeld 1 game in de poules en best of 3 in de knock-out.',
+          },
+        ],
+      },
+      {
         id: 'enter',
         title: 'Inschrijven en betalen',
         blocks: [
@@ -94,7 +125,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
             ],
           },
           {
-            p: 'Sommige toernooien geven korting als je meer dan één onderdeel speelt; het formulier laat dat zien. Je krijgt een bevestiging en een betaalbewijs per e-mail.',
+            p: 'Sommige toernooien geven korting als je meer dan één onderdeel speelt; het formulier laat dat zien. Kreeg je een kortingscode van de organisatie? Open **Heb je een kortingscode?** in het betaalvenster en pas hem toe voordat je betaalt. Je krijgt een bevestiging en een betaalbewijs per e-mail. Heeft het toernooi een WhatsApp-groep, dan staat **Word lid van de WhatsApp-groep** in de bevestiging en op de toernooipagina zodra je ingeschreven bent.',
           },
           {
             img: {
@@ -295,7 +326,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         title: 'Instellingen en logo',
         blocks: [
           {
-            p: 'Onder **Instellingen** staan de gegevens van het toernooi: data, deadlines, capaciteit, wedstrijdduur, contactgegevens en de terugbetalingsregel. Kies die regel bewust, want spelers zien hem op de toernooipagina voordat ze zich inschrijven:',
+            p: 'Onder **Instellingen** staan de gegevens van het toernooi: data, deadlines, capaciteit, wedstrijdduur, contactgegevens, een optionele **WhatsApp-groepslink** (alleen zichtbaar voor spelers met een inschrijving) en de terugbetalingsregel. Kies die regel bewust, want spelers zien hem op de toernooipagina voordat ze zich inschrijven:',
           },
           {
             ul: [
@@ -305,7 +336,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
             ],
           },
           {
-            p: 'Met **Percentage terug** houd je een deel van het inschrijfgeld voor kosten, bijvoorbeeld 90% terug om 10% te houden. Hier upload je ook het logo van het toernooi; dat staat op de openbare pagina en bovenaan elke e-mail over het toernooi.',
+            p: 'Met **Percentage terug** houd je een deel van het inschrijfgeld voor kosten, bijvoorbeeld 90% terug om 10% te houden. Hier upload je ook het logo van het toernooi; dat staat op de openbare pagina en bovenaan elke e-mail over het toernooi. Onder **Sponsors** voeg je maximaal 8 sponsors toe, elk met een naam, een logo en eventueel een website; ze staan in jouw volgorde op de openbare toernooipagina.',
           },
           {
             img: {
@@ -330,6 +361,9 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
               'Inschrijvingen **Importeren** uit Excel, of **Exporteren (Excel)** voor je eigen lijsten',
               'Een inschrijving markeren als **Betaald aan de balie** bij contante betaling',
               'Een inschrijving **Annuleren** om de plek vrij te maken; die komt onderaan bij **Geannuleerde inschrijvingen**, waar **Terugdraaien** hem terugzet',
+              '**Partner wijzigen** bij een dubbel: zoek de nieuwe partner en klik op **Controleren** om te zien wie eruit gaat, wie erbij komt en welk geld terug gaat, en dan op **Wijziging bevestigen**. Een partner die de categorie al speelt, komt over met zijn of haar betaling; jij kiest of de speler die achterblijft de inschrijving houdt. Een oude partner die betaald heeft, krijgt alles terug: direct verstuurd, of vastgehouden tot een beheerder het goedkeurt op de pagina Betalingen als **Houd de terugbetaling vast** aan staat (standaard). Niet mogelijk na de loting of het inchecken; terugdraaien doe je door de partner terug te wijzigen',
+              'Onder **Meer**: **Betaald met code** als een speler een kortingscode heeft; de eigenaar kan ook **Kwijtschelden** (bijv. voor een vrijwilliger die meespeelt) en **Kwijtschelding terugdraaien**',
+              'Klik op een kolomkop (Onderdeel, Spelers, Status, Betaling, Ingeschreven) om te sorteren; nog een keer klikken draait de volgorde om',
             ],
           },
           {
@@ -341,6 +375,50 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
               alt: 'Deelnemerslijst met status en betaling per inschrijving',
               caption: 'Deelnemers. Filter op onderdeel, of toon alleen de wachtlijst.',
             },
+          },
+        ],
+      },
+      {
+        id: 'formats',
+        title: 'Speelsystemen',
+        blocks: [
+          {
+            p: 'Je kiest het systeem per onderdeel bij **Speelsysteem**, als je het onderdeel toevoegt of bewerkt.',
+          },
+          {
+            ul: [
+              '**Knock-out**: wie verliest, ligt eruit. Geplaatste spelers worden uit elkaar gehouden, en is het schema niet vol, dan krijgen de hoogst geplaatsten een bye in de eerste ronde.',
+              '**Dubbele knock-out**: je ligt eruit na twee nederlagen. Na de eerste speel je verder in het verliezersschema, en de winnaars van beide schema’s treffen elkaar in de finale.',
+              '**Poule (round robin)**: iedereen speelt tegen iedereen en de ranglijst beslist.',
+              '**Poules + knock-out**: eerst speelt iedereen tegen iedereen in een kleine poule, daarna spelen de besten uit elke poule een knock-out.',
+              '**Hybride: round robin + knock-out**: iedereen speelt een vast aantal wedstrijden tegen willekeurige tegenstanders, alles telt voor één klassement, en de besten gaan door naar een knock-out.',
+            ],
+          },
+          {
+            p: '**Zo werkt de ranglijst** (poules, round robin en hybride):',
+          },
+          {
+            ul: [
+              'De meeste gewonnen wedstrijden staat bovenaan.',
+              'Twee gelijk: de onderlinge wedstrijd beslist.',
+              'Drie of meer gelijk: verschil in games, dan verschil in punten, dan de onderlinge wedstrijd.',
+            ],
+          },
+          {
+            p: '**Wat je kunt instellen**',
+          },
+          {
+            ul: [
+              '**Poules + knock-out**: spelers of koppels per poule (3 tot 8) en hoeveel er per poule doorgaan (1 tot 4). Poulewinnaars zijn geplaatst in de knock-out.',
+              '**Hybride**: het maximale aantal wedstrijden per team (3, 5, 7 of 9; bij sommige aantallen inschrijvingen speelt een team er één minder) en hoeveel teams doorgaan naar de knock-out. Daarin speelt de nummer 1 tegen de laagst geplaatste die doorgaat, nummer 2 tegen de op één na laagste, enzovoort.',
+              '**Aantal games (best of)**, **Punten per game** en **Maximaal punten**.',
+              '**Andere telling voor**: de knock-outfase, vanaf de kwartfinale, vanaf de halve finale of alleen de finale. Knock-out en dubbele knock-out bieden de laatste drie; poule heeft overal dezelfde telling. Bij dubbele knock-out houdt het verliezersschema de gewone telling.',
+              '**Rust tussen wedstrijden**: laat leeg om de rust van het toernooi te gebruiken. Hybride onderdelen rusten dan hoogstens 10 minuten.',
+              '**Prijzen**: top 2 (standaard) of top 3.',
+            ],
+          },
+          {
+            note: '**Weinig baantijd?** De pagina **Baanuren** in het menu van de portal schat hoeveel uur je moet boeken voor jouw speelsystemen.',
           },
         ],
       },
@@ -357,7 +435,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
             ],
           },
           {
-            p: 'Dubbelinschrijvingen zonder partner blijven buiten het schema; de pagina zegt hoeveel. Speelwijzen zijn onder meer knock-out, poule, poules met knock-out en Zwitsers systeem.',
+            p: 'Dubbelinschrijvingen zonder partner blijven buiten het schema; de pagina zegt hoeveel. Hoe elk systeem werkt, lees je onder **Speelsystemen**.',
           },
           {
             img: {
@@ -374,10 +452,13 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         title: 'De planning maken',
         blocks: [
           {
-            p: 'Open met gepubliceerde schema’s de **Planning** en klik op **Planning voorstellen**. Tourneasy verdeelt de wedstrijden over de banen en dagen, met jouw wedstrijdduur en rusttijd, zodat niemand op twee banen tegelijk staat.',
+            p: 'Open met gepubliceerde schema’s de **Planning** en klik op **Planning voorstellen**. Tourneasy verdeelt de wedstrijden over de banen en dagen, met jouw wedstrijdduur en rusttijd, zodat niemand op twee banen tegelijk staat. Onderdelen die hoger in de lijst op het **Overzicht** van het toernooi staan, gaan eerst de baan op: geef een onderdeel voorrang met de pijlen ↑ en ↓ en stel de planning opnieuw voor.',
           },
           {
             p: 'Pas wedstrijden met de hand aan en publiceer. Spelers krijgen een e-mail met hun tijden en banen, en latere wijzigingen worden voor hen gemarkeerd. Met **Exporteren** maak je een pdf of Excel per dag of per baan, voor het mededelingenbord in de hal.',
+          },
+          {
+            p: 'Bij categorieën met een poulefase en een knock-out bestaan de knock-outwedstrijden pas als de poules klaar zijn. Tot dan toont het schema **Verwachte knock-outrondes**: wanneer de kwartfinales, halve finales en finale verwacht worden, na de laatste poulewedstrijd van elke categorie, met wie tegen wie speelt (1e tegen 8e, 2e tegen 7e enzovoort, volgens de ranglijst na de poulefase). Spelers zien ze op het openbare schema en bij **Mijn planning**. Zodra de poules klaar zijn, maak je de knock-out en klik je op **Overige wedstrijden inplannen**: de echte wedstrijden vervangen deze regels. Met **Verwachte knock-outrondes verbergen** onderaan het schema zet je ze uit.',
           },
           {
             img: {
@@ -400,6 +481,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
             ol: [
               '**Aanmelden**: vink spelers af als ze binnenkomen en ontvang betalingen aan de balie.',
               '**Volgende**: wedstrijden die kunnen beginnen. Klik op **Op de baan** zodra ze starten.',
+              'Een speler die nog op de baan staat, ziet bij de andere wedstrijden van die speler **Nu op baan 3**; die wedstrijden kunnen pas de baan op als de uitslag van de eerste is ingevuld. Hetzelfde geldt voor een baan die nog bezet is. Per ongeluk op de baan gezet? **Terug naar wachten** maakt speler en baan weer vrij.',
               'Vul de gamescores in en klik op **Uitslag opslaan**. Schema en standen werken zichzelf bij.',
               'Gebruik **Walk-over of opgave** als een wedstrijd niet wordt uitgespeeld.',
             ],
@@ -422,7 +504,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         title: 'Betalingen en terugbetalingen',
         blocks: [
           {
-            p: '**Betalingen** toont wat er voor je toernooi is ontvangen, terugbetaald en nog openstaat, met alle bestellingen eronder. Meldt een speler zich af en is je regel **Na goedkeuring door de organisatie**, dan wacht de terugbetaling hier op jouw goedkeuring of afwijzing.',
+            p: '**Betalingen** toont vier totalen voor je toernooi: ontvangen, terugbetaald, kwijtgescholden en korting, en openstaand. Klik op een vak om alleen de spelers te zien die het telt (Openstaand toont wie nog moet betalen); nog een keer klikken toont iedereen. Daaronder één regel per speler met het totaal, 25 tot 100 per pagina. Meldt een speler zich af en is je regel **Na goedkeuring door de organisatie**, dan wacht de terugbetaling hier op jouw goedkeuring of afwijzing.',
           },
           {
             p: 'Online terugbetalingen gaan automatisch terug naar de bank van de speler. Betaalde de speler aan de balie, dan betaal je zelf terug; dat staat bij de regel.',
@@ -447,7 +529,8 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
           {
             ol: [
               'Vink **Bestellen open voor spelers** aan, stel een besteldeadline in en vermeld waar spelers het ophalen.',
-              'Stel het menu samen met prijzen en allergenen. Spelers zien de allergenen voordat ze bestellen.',
+              'Stel het menu samen met prijzen en allergenen onder **Item toevoegen**. Spelers zien de allergenen voordat ze bestellen.',
+              'Vrijwilligers, scheidsrechters of gasten zonder account? Met **Bestelling toevoegen aan de balie** neem je hun bestelling op naam op, te betalen bij afhalen of meteen. De eigen staf van het toernooi kan ook bestellen via de etenpagina voor spelers.',
               'Klik op de dag op **Ophaalcode scannen** en scan de code van elke speler. Het scherm bevestigt de bestelling, markeert hem als uitgegeven en waarschuwt als hij al is opgehaald.',
             ],
           },
@@ -465,12 +548,12 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         title: 'Nieuws versturen',
         blocks: [
           {
-            p: 'Gebruik **Nieuws** voor alles wat spelers moeten weten: parkeren, een andere begintijd, een herinnering om shuttles mee te nemen. Schrijf het bericht in het Nederlands (en eventueel in het Engels) en kies of het op de toernooipagina komt, per e-mail naar alle deelnemers gaat, of allebei.',
+            p: 'Gebruik **Nieuws** voor alles wat spelers moeten weten: parkeren, een andere begintijd, een herinnering om shuttles mee te nemen. Schrijf het bericht in het Engels (en eventueel in het Nederlands; anders zien Nederlandse lezers de Engelse tekst) en kies of het op de toernooipagina komt, per e-mail naar alle deelnemers gaat, of allebei.',
           },
           {
             img: {
               src: 'o-news',
-              alt: 'Nieuwsformulier met Nederlandse en Engelse velden en e-mailoptie',
+              alt: 'Nieuwsformulier met Engelse en Nederlandse velden en e-mailoptie',
               caption:
                 'Nieuws. Spelers die nieuws van organisatoren hebben uitgezet in hun e-mailvoorkeuren krijgen geen e-mail.',
             },
@@ -686,7 +769,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
         title: 'Het geld volgen',
         blocks: [
           {
-            p: '**Betalingen** toont alle bestellingen van alle toernooien: wat er binnenkwam, wat terugging en wat nog openstaat. Filter op toernooi of status om vragen van organisatoren of spelers te beantwoorden.',
+            p: '**Betalingen** toont het geld van alle toernooien in vier vakken: ontvangen, terugbetaald, kwijtgescholden en korting, en openstaand. Klik op een vak om te filteren. Daaronder heeft elke speler één regel met het totaal. Filter op toernooi of status om vragen van organisatoren of spelers te beantwoorden.',
           },
           {
             p: 'Online betalingen komen binnen via Stripe, meestal met iDEAL. Betalingen aan de balie staan er als **Aan de balie**. Een iDEAL-terugbetaling gaat via een bankoverschrijving en kan één tot vijf werkdagen in behandeling blijven voordat hij als terugbetaald verschijnt.',
@@ -725,6 +808,10 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
                 [
                   'Prijzen',
                   'Betaalde pakketten voor organisatoren, clubkortingen en facturen. Uit tot de eigenaar het aanzet.',
+                ],
+                [
+                  'Kortingscodes',
+                  'Codes voor inschrijfgeld onder Betalingen → Kortingscodes: een percentage (100% is gratis), één toernooi of alle, één keer per speler, optioneel een limiet en einddatum. Zet een code uit om hem te stoppen. Eén inschrijfgeld kwijtschelden doe je op de pagina Deelnemers van het toernooi.',
                 ],
                 [
                   'Eten toestaan',

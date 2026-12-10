@@ -11,7 +11,14 @@ import {
   reconcileOrder,
   undoDeskPayment,
   undoDeskPaymentsForPlayer,
+  undoWaiveShare,
+  waiveShare,
 } from './payment-service';
+import {
+  createDiscountCode,
+  listDiscountCodes,
+  setDiscountCodeActive,
+} from './entry-discount-service';
 import { approveRefund, rejectRefund, reopenRefund } from './refund-service';
 import {
   cancelEntryAsOrganiser,
@@ -23,7 +30,9 @@ import {
   restoreRegistration,
   withdrawMyRegistration,
 } from './registration-service';
+import { moveEvent } from './event-service';
 import { actorFromWebToken, createWebSession } from './session-service';
+import { whatsappLinkFor } from './tournament-service';
 
 let gateway: FakeGateway;
 beforeEach(async () => {
@@ -341,6 +350,265 @@ describe('payments per player (D109)', () => {
   });
 });
 
+describe('food in the tournament totals (D133)', () => {
+  it('counts paid food as received and refunded food as refunded, with the net', async () => {
+    setGatewayForTests(null);
+    const t = await tournament();
+    const de = await event(t.id, 'DE');
+    const anna = await player({ gender: 'FEMALE' });
+    const entered = await enter(anna.actor, [{ eventId: de.id }]);
+    const admin = await player({}, Role.ADMIN);
+    await markShareAsPaid(
+      admin.actor,
+      { participantId: entered.registrations[0]!.participantId! },
+      meta,
+      NOW,
+    );
+    const before = await paymentsOverview(admin.actor, { tournamentId: t.id });
+    const fees = before.totals.paidCents;
+    expect(fees).toBeGreaterThan(0);
+    const order = (
+      n: number,
+      status: 'PAID' | 'REFUNDED' | 'PENDING' | 'CANCELLED',
+      cents: number,
+    ) =>
+      prisma.foodOrder.create({
+        data: {
+          orderNumber: `F-${n}`,
+          tournamentId: t.id,
+          userId: admin.userId,
+          status,
+          totalCents: cents,
+        },
+      });
+    await order(1, 'PAID', 600);
+    await order(2, 'REFUNDED', 400);
+    await order(3, 'PENDING', 300);
+    // An online checkout that was never finished is not owed at pickup.
+    await prisma.foodOrder.create({
+      data: {
+        orderNumber: 'F-5',
+        tournamentId: t.id,
+        userId: admin.userId,
+        status: 'PENDING',
+        totalCents: 700,
+        stripePaymentIntentId: 'pi_unfinished',
+      },
+    });
+    await order(4, 'CANCELLED', 200);
+    const { totals } = await paymentsOverview(admin.actor, { tournamentId: t.id });
+    // The export has the food orders as rows too, and a column for refunds on their way.
+    const exported = await exportPayments(admin.actor, { tournamentId: t.id }, 'en');
+    expect(exported.header.at(-1)).toBe('refundPending');
+    const foodRows = exported.rows.filter((r) => String(r[11]).startsWith('FOOD'));
+    expect(foodRows.map((r) => [r[11], r[6], r[7]])).toEqual([
+      ['FOOD PAID', 6, 0],
+      ['FOOD REFUNDED', 4, 4],
+    ]);
+    expect(totals).toMatchObject({
+      feesPaidCents: fees,
+      foodPaidCents: 1000,
+      foodRefundedCents: 400,
+      foodPendingCents: 300,
+      paidCents: fees + 1000,
+      refundedCents: 400,
+      netCents: fees + 600,
+    });
+  });
+});
+
+describe('refunds on their way (D134)', () => {
+  it('shows an approved refund the bank has not finished, and exports it', async () => {
+    setGatewayForTests(null);
+    const t = await tournament();
+    const de = await event(t.id, 'DE');
+    const anna = await player({ gender: 'FEMALE' });
+    const entered = await enter(anna.actor, [{ eventId: de.id }]);
+    const admin = await player({}, Role.ADMIN);
+    await markShareAsPaid(
+      admin.actor,
+      { participantId: entered.registrations[0]!.participantId! },
+      meta,
+      NOW,
+    );
+    const item = await prisma.orderItem.findFirstOrThrow({
+      where: { order: { tournamentId: t.id } },
+      include: { order: { include: { payments: true } } },
+    });
+    await prisma.refund.create({
+      data: {
+        paymentId: item.order.payments[0]!.id,
+        orderItemId: item.id,
+        amountCents: 1000,
+        status: 'PENDING',
+        processedAt: new Date(),
+      },
+    });
+    const overview = await paymentsOverview(admin.actor, { tournamentId: t.id });
+    expect(overview.refundsInProgress).toHaveLength(1);
+    expect(overview.totals.refundsInProgressCents).toBe(1000);
+    expect(overview.totals.refundedCents).toBe(0);
+    // The Refunds box counts it as soon as it is approved; the net takes it off.
+    expect(overview.totals.refundsCents).toBe(1000);
+    expect(overview.totals.netCents).toBe(overview.totals.paidCents - 1000);
+    expect(
+      (await paymentsOverview(admin.actor, { tournamentId: t.id, view: 'refunded' })).total,
+    ).toBe(1);
+    const { header, rows } = await exportPayments(admin.actor, { tournamentId: t.id }, 'en');
+    expect(rows[0]![header.indexOf('refundPending')]).toBe(10);
+  });
+});
+
+describe('a waiver with no recorded person (D138)', () => {
+  it('still shows the payments page data', async () => {
+    setGatewayForTests(null);
+    const t = await tournament();
+    const de = await event(t.id, 'DE');
+    const anna = await player({ gender: 'FEMALE' });
+    const entered = await enter(anna.actor, [{ eventId: de.id }]);
+    const admin = await player({}, Role.ADMIN);
+    await prisma.registrationParticipant.update({
+      where: { id: entered.registrations[0]!.participantId! },
+      data: { paymentStatus: 'WAIVED', waivedCents: 1500, waivedAt: new Date(), waivedById: null },
+    });
+    const overview = await paymentsOverview(admin.actor, { tournamentId: t.id });
+    expect(overview.totals.waivedCents).toBe(1500);
+    expect(overview.waivedShares[0]).toMatchObject({ waivedBy: null });
+  });
+});
+
+describe('waivers and discount codes (D111)', () => {
+  it('lets the owner waive and undo; counts it under Waived', async () => {
+    setGatewayForTests(null);
+    const t = await tournament();
+    const de = await event(t.id, 'DE');
+    const anna = await player({ gender: 'FEMALE' });
+    const entered = await enter(anna.actor, [{ eventId: de.id }]);
+    const share = { participantId: entered.registrations[0]!.participantId! };
+    const admin = await player({}, Role.ADMIN);
+    const owner = await player({}, Role.OWNER);
+    await expect(waiveShare(admin.actor, share, meta)).rejects.toMatchObject({ code: 'notFound' });
+    await waiveShare(owner.actor, share, meta, NOW);
+    expect(
+      await prisma.registrationParticipant.findUniqueOrThrow({
+        where: { id: share.participantId },
+      }),
+    ).toMatchObject({ paymentStatus: 'WAIVED', waivedCents: 1500, waivedById: owner.userId });
+    let overview = await paymentsOverview(owner.actor, { tournamentId: t.id, view: 'waived' });
+    expect(overview.totals).toMatchObject({ waivedCents: 1500, outstandingCents: 0 });
+    expect(overview.waivedShares).toHaveLength(1);
+    await undoWaiveShare(owner.actor, share, meta);
+    overview = await paymentsOverview(owner.actor, { tournamentId: t.id, view: 'outstanding' });
+    expect(overview.totals).toMatchObject({ waivedCents: 0, outstandingCents: 1500 });
+    expect(overview.outstandingPlayers.map((o) => o.dueCents)).toEqual([1500]);
+  });
+
+  it('takes a code off online and at the desk, once per player', async () => {
+    const t = await tournament();
+    const de = await event(t.id, 'DE');
+    const dd = await event(t.id, 'DD');
+    const owner = await player({}, Role.OWNER);
+    await createDiscountCode(owner.actor, { code: 'half', percent: '50' }, meta);
+    await createDiscountCode(
+      owner.actor,
+      { code: 'free', percent: '100', tournamentId: t.id },
+      meta,
+    );
+    await expect(
+      createDiscountCode(owner.actor, { code: 'HALF', percent: '10' }, meta),
+    ).rejects.toMatchObject({ details: { fields: { code: 'taken' } } });
+
+    // Online: half price.
+    const anna = await player({ gender: 'FEMALE' });
+    const a = await enter(anna.actor, [{ eventId: de.id }]);
+    const checkout = await createCheckout(
+      anna.actor,
+      { participantIds: [a.registrations[0]!.participantId!], code: 'half' },
+      NOW,
+    );
+    expect(checkout.amountCents).toBe(750);
+    gateway.pay([...gateway.intents.keys()][0]!);
+    await reconcileOrder(checkout.orderId!, anna.actor);
+    expect(
+      await prisma.order.findUniqueOrThrow({ where: { id: checkout.orderId! } }),
+    ).toMatchObject({
+      discountCents: 750,
+      totalCents: 750,
+    });
+    // The same player can't use it again.
+    const b = await enter(anna.actor, [{ eventId: dd.id, lookingForPartner: true }]);
+    await expect(
+      createCheckout(
+        anna.actor,
+        { participantIds: [b.registrations[0]!.participantId!], code: 'HALF' },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: 'codeUsed' });
+    await expect(
+      createCheckout(
+        anna.actor,
+        { participantIds: [b.registrations[0]!.participantId!], code: 'nope' },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: 'codeInvalid' });
+
+    // At the desk: a 100% code for another player.
+    const bram = await player({ gender: 'MALE' });
+    const he = await event(t.id, 'HE');
+    const c = await enter(bram.actor, [{ eventId: he.id }]);
+    await markShareAsPaid(
+      owner.actor,
+      { participantId: c.registrations[0]!.participantId!, code: 'free' },
+      meta,
+      NOW,
+    );
+    const overview = await paymentsOverview(owner.actor, { tournamentId: t.id });
+    expect(overview.totals.waivedCents).toBe(750 + 1500);
+    // Switched off: no new uses.
+    const codes = await listDiscountCodes(owner.actor);
+    expect(codes.find((x) => x.code === 'HALF')).toMatchObject({ uses: 1, discountCents: 750 });
+    await setDiscountCodeActive(owner.actor, codes.find((x) => x.code === 'FREE')!.id, false, meta);
+    await expect(
+      createCheckout(
+        anna.actor,
+        { participantIds: [b.registrations[0]!.participantId!], code: 'free' },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: 'codeInvalid' });
+  });
+});
+
+describe('category order and WhatsApp group (D111)', () => {
+  it('moves categories up and down', async () => {
+    const t = await tournament();
+    const de = await event(t.id, 'DE');
+    const dd = await event(t.id, 'DD');
+    const gd = await event(t.id, 'GD');
+    const admin = await player({}, Role.ADMIN);
+    await moveEvent(admin.actor, t.id, gd.id, 'up', meta);
+    await moveEvent(admin.actor, t.id, gd.id, 'up', meta);
+    await moveEvent(admin.actor, t.id, gd.id, 'up', meta); // already first: no change
+    const order = await prisma.tournamentEvent.findMany({
+      where: { tournamentId: t.id },
+      orderBy: { sortOrder: 'asc' },
+      select: { id: true },
+    });
+    expect(order.map((e) => e.id)).toEqual([gd.id, de.id, dd.id]);
+  });
+
+  it('shows the WhatsApp link to entered players only', async () => {
+    const t = await tournament({ whatsappUrl: 'https://chat.whatsapp.com/AbC123' });
+    const de = await event(t.id, 'DE');
+    const anna = await player({ gender: 'FEMALE' });
+    const other = await player();
+    expect(await whatsappLinkFor(null, t.slug)).toBeNull();
+    expect(await whatsappLinkFor(anna.actor, t.slug)).toBeNull();
+    await enter(anna.actor, [{ eventId: de.id }]);
+    expect(await whatsappLinkFor(anna.actor, t.slug)).toBe('https://chat.whatsapp.com/AbC123');
+    expect(await whatsappLinkFor(other.actor, t.slug)).toBeNull();
+  });
+});
+
 describe('doubles where the entrant pays for both', () => {
   it('charges twice the fee and covers the partner', async () => {
     const t = await tournament({ partnerPaymentMode: 'INITIATOR_PAYS_ALL' });
@@ -432,6 +700,29 @@ describe('refunds and desk payments', () => {
     expect(gateway.refunds).toMatchObject([{ amountCents: 1500 }]);
   });
 
+  it('an organiser decides on refunds only with the refund right on that tournament', async () => {
+    const { t, anna, registrationId } = await paidEntry({ refundPolicy: 'ADMIN_APPROVAL' });
+    await withdrawMyRegistration(anna.actor, registrationId, {}, meta, NOW);
+    const admin = await player({}, Role.ADMIN);
+    const requestId = (await paymentsOverview(admin.actor)).refundRequests[0]!.id;
+    const org = await player({}, Role.ORGANISER);
+    await prisma.tournamentOrganiser.create({ data: { tournamentId: t.id, userId: org.userId } });
+    // The default has the refund right off.
+    await expect(approveRefund(org.actor, requestId, meta)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await prisma.tournamentOrganiser.updateMany({
+      where: { tournamentId: t.id, userId: org.userId },
+      data: { canRefund: true },
+    });
+    expect(await approveRefund(org.actor, requestId, meta)).toBe('SUCCEEDED');
+    // Another tournament's organiser, even with the right there, doesn't see this refund.
+    const other = await player({}, Role.ORGANISER);
+    await expect(rejectRefund(other.actor, requestId, meta)).rejects.toMatchObject({
+      code: 'notFound',
+    });
+  });
+
   it('pays back in full when the organisers cancel, whatever the policy', async () => {
     const { registrationId } = await paidEntry({ refundPolicy: 'NO_REFUNDS' });
     const admin = await player({}, Role.ADMIN);
@@ -442,6 +733,32 @@ describe('refunds and desk payments', () => {
       meta,
       NOW,
     );
+    expect(gateway.refunds).toMatchObject([{ amountCents: 1500 }]);
+  });
+
+  it('holds the refund for an admin when the organiser asks to (D119)', async () => {
+    const { registrationId } = await paidEntry({ refundPolicy: 'NO_REFUNDS' });
+    const admin = await player({}, Role.ADMIN);
+    await cancelEntryAsOrganiser(
+      admin.actor,
+      registrationId,
+      { reason: 'Changing player', holdRefund: true },
+      meta,
+      NOW,
+    );
+    // Cancelled at once, but nothing is sent to Stripe: the refund waits as a request.
+    expect(gateway.refunds).toHaveLength(0);
+    expect(
+      await prisma.registration.findUniqueOrThrow({ where: { id: registrationId } }),
+    ).toMatchObject({ status: 'CANCELLED' });
+    const request = await prisma.refund.findFirstOrThrow();
+    expect(request).toMatchObject({
+      status: 'REQUESTED',
+      amountCents: 1500,
+      reason: 'cancelledByOrganiser',
+    });
+    // The admin approves it later and the money goes back.
+    expect(await approveRefund(admin.actor, request.id, meta)).toBe('SUCCEEDED');
     expect(gateway.refunds).toMatchObject([{ amountCents: 1500 }]);
   });
 

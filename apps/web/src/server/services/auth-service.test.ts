@@ -146,7 +146,7 @@ describe('email verification', () => {
 });
 
 describe('password reset', () => {
-  it('is silent for unknown emails', async () => {
+  it('answers the same when no account uses the email, and sends nothing', async () => {
     await expect(
       requestPasswordReset({ email: 'ghost@example.test' }, meta),
     ).resolves.toBeUndefined();

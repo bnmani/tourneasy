@@ -55,8 +55,9 @@ export function RecoveryCodes({ codes, onDone }: { codes: string[]; onDone?: () 
   );
 }
 
-const codeField = (label: string, state: CodesState) => (
+const codeField = (label: string, state: CodesState, id: string) => (
   <TextField
+    id={id}
     name="code"
     label={label}
     state={state}
@@ -88,7 +89,7 @@ export function MfaSetup({ qrSvg, secret }: { qrSvg: string; secret: string }) {
       <form action={action} className="max-w-xs space-y-4" noValidate>
         <FormError state={state} />
         <p className="text-sm font-medium">{t('step2')}</p>
-        {codeField(t('code'), state)}
+        {codeField(t('code'), state, 'mfa-setup-code')}
         <SubmitButton>{t('confirm')}</SubmitButton>
       </form>
     </div>
@@ -112,7 +113,7 @@ export function MfaNewCodes({ app = true }: { app?: boolean }) {
         <FormError state={state} />
         <p className="text-muted-foreground">{t('newCodesHint')}</p>
         {app ? (
-          codeField(t('code'), state)
+          codeField(t('code'), state, 'mfa-new-codes-code')
         ) : (
           <TextField
             name="password"
@@ -148,7 +149,7 @@ export function MfaDisable({ locale, staff }: { locale: AppLocale; staff: boolea
           required
           autoComplete="current-password"
         />
-        {codeField(t('code'), state)}
+        {codeField(t('code'), state, 'mfa-disable-code')}
         <SubmitButton variant="destructive">{t('disable')}</SubmitButton>
       </form>
     </details>

@@ -39,3 +39,8 @@ Prompt - *.docx
 
 # Player lists with personal data (D95): never commit
 /imports/
+
+# Apple signing profile and one-off data scripts: never commit
+*.mobileprovision
+/generate_sql.js
+/import_preliminary_data.js

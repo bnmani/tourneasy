@@ -43,6 +43,7 @@ export type TournamentFormValues = {
   contactName: string;
   contactEmail: string;
   contactPhone: string;
+  whatsappUrl: string;
   descriptionNl: string;
   descriptionEn: string;
   partnerPaymentMode: (typeof PARTNER_PAYMENT_MODES)[number];
@@ -172,7 +173,7 @@ export function TournamentForm({
               required
               maxLength={120}
             />
-            <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+            <div className="grid gap-4 sm:grid-cols-[1fr_minmax(8rem,auto)]">
               <TextField
                 name="newVenue.street"
                 label={tv('street')}
@@ -340,7 +341,8 @@ export function TournamentForm({
       </FormSection>
 
       <FormSection title={t('sectionCapacity')}>
-        <div className="grid gap-4 sm:grid-cols-3">
+        {/* One label may wrap or carry an info icon: equal label rows keep the boxes level. */}
+        <div className="grid gap-4 sm:grid-cols-3 sm:[&_[data-label-row]]:min-h-10 sm:[&_[data-label-row]]:items-end">
           <TextField
             name="maxParticipants"
             type="number"
@@ -454,6 +456,15 @@ export function TournamentForm({
             defaultValue={values.contactPhone}
           />
         </div>
+        <TextField
+          name="whatsappUrl"
+          type="url"
+          label={t('whatsappUrl')}
+          hint={t('whatsappHint')}
+          state={state}
+          defaultValue={values.whatsappUrl}
+          maxLength={300}
+        />
       </FormSection>
 
       <FormSection title={t('sectionDescription')}>

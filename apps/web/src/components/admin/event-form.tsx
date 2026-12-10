@@ -18,6 +18,7 @@ import {
   TextField,
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { KnockoutPath } from '@/components/matches/knockout-path';
 import { saveEventAction } from '@/server/actions/admin-actions';
 
 export type EventFormValues = {
@@ -82,6 +83,9 @@ export function EventForm({
   }
   const submittedKo = state.values?.koScoringFrom as EventFormValues['koScoringFrom'] | undefined;
   const [koFrom, setKoFrom] = useState(submittedKo ?? values.koScoringFrom ?? '');
+  // The knockout size decides the explanation shown under the field.
+  const submittedKoSize = state.values?.knockoutSize as string | undefined;
+  const [koSize, setKoSize] = useState(Number(submittedKoSize ?? values.knockoutSize ?? 16));
 
   return (
     <form action={action} className="space-y-6" noValidate>
@@ -234,8 +238,12 @@ export function EventForm({
               state={state}
               required
               defaultValue={values.knockoutSize}
+              onChange={(v) => setKoSize(Number(v))}
               options={KNOCKOUT_SIZE_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))}
             />
+            <div className="sm:col-span-2">
+              <KnockoutPath size={koSize} />
+            </div>
           </div>
         )}
       </FormSection>
@@ -248,7 +256,7 @@ export function EventForm({
             state={state}
             required
             defaultValue={values.bestOf}
-            options={['1', '3', '5'].map((v) => ({ value: v, label: v }))}
+            options={['1', '3'].map((v) => ({ value: v, label: v }))}
           />
           <SelectField
             name="pointsToWin"
@@ -285,7 +293,7 @@ export function EventForm({
             placeholder={t('koScoringNone')}
             options={(drawType === 'GROUPS_KNOCKOUT' || drawType === 'HYBRID_ROUND_ROBIN_KNOCKOUT'
               ? (['KO', 'QF', 'SF', 'F'] as const)
-              : drawType === 'ROUND_ROBIN' || drawType === 'SWISS'
+              : drawType === 'ROUND_ROBIN'
                 ? ([] as const)
                 : (['QF', 'SF', 'F'] as const)
             ).map((v) => ({ value: v, label: t(`koFrom_${v}`) }))}
@@ -298,7 +306,7 @@ export function EventForm({
                 state={state}
                 required
                 defaultValue={values.koBestOf ?? '3'}
-                options={['1', '3', '5'].map((v) => ({ value: v, label: v }))}
+                options={['1', '3'].map((v) => ({ value: v, label: v }))}
               />
               <SelectField
                 name="koPointsToWin"
@@ -338,7 +346,7 @@ export function EventForm({
           hint={t('prizePlacesHint')}
           state={state}
           defaultValue={values.prizePlaces}
-          options={(['3', '2'] as const).map((v) => ({ value: v, label: t(`prizePlaces_${v}`) }))}
+          options={(['2', '3'] as const).map((v) => ({ value: v, label: t(`prizePlaces_${v}`) }))}
         />
       </FormSection>
 

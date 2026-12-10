@@ -45,6 +45,8 @@ export function FormSuccess({ children }: { children: ReactNode }) {
 }
 
 type FieldProps = {
+  /** Only needed when one page has the same field name twice. */
+  id?: string;
   name: string;
   label: string;
   state: FormState;
@@ -58,17 +60,17 @@ type FieldProps = {
 };
 
 /** Label + control + hint + error, wired up with aria-describedby for screen readers. */
-export function Field({ name, label, state, hint, required, children }: FieldProps) {
+export function Field({ name, label, state, hint, required, children, ...rest }: FieldProps) {
   const t = useTranslations('Errors');
   const tc = useTranslations('Common');
-  const id = `field-${name}`;
+  const id = rest.id ?? `field-${name}`;
   const error = state.fields?.[name];
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null]
     .filter(Boolean)
     .join(' ');
   return (
     <div className="space-y-1.5">
-      <div className="relative flex items-center gap-1">
+      <div data-label-row className="relative flex items-center gap-1">
         <label htmlFor={id} className="text-sm font-medium">
           {label}
           {required ? (
@@ -275,8 +277,14 @@ export function TextAreaField({
   defaultValue,
   rows = 4,
   maxLength,
+  placeholder,
   ...field
-}: Omit<FieldProps, 'children'> & { defaultValue?: string; rows?: number; maxLength?: number }) {
+}: Omit<FieldProps, 'children'> & {
+  defaultValue?: string;
+  rows?: number;
+  maxLength?: number;
+  placeholder?: string;
+}) {
   const value = valueOf(field.state, field.name) ?? defaultValue ?? '';
   return (
     <Field key={value} {...field}>
@@ -288,6 +296,7 @@ export function TextAreaField({
           defaultValue={value}
           rows={rows}
           maxLength={maxLength}
+          placeholder={placeholder}
           className={cn(inputClass, 'h-auto py-2')}
         />
       )}
@@ -299,11 +308,13 @@ export function SelectField({
   options,
   defaultValue,
   placeholder,
+  onChange,
   ...field
 }: Omit<FieldProps, 'children'> & {
   options: { value: string; label: string }[];
   defaultValue?: string;
   placeholder?: string;
+  onChange?: (value: string) => void;
 }) {
   const value = valueOf(field.state, field.name) ?? defaultValue ?? '';
   return (
@@ -314,6 +325,7 @@ export function SelectField({
           name={field.name}
           required={field.required}
           defaultValue={value}
+          onChange={(e) => onChange?.(e.target.value)}
           className={inputClass}
         >
           {placeholder !== undefined && <option value="">{placeholder}</option>}

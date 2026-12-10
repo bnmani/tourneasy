@@ -11,12 +11,15 @@ export function AdminNav({ isAdmin, isOwner }: { isAdmin: boolean; isOwner: bool
     { href: '/admin', label: t('navDashboard'), exact: true },
     { href: '/admin/tournaments', label: t('navTournaments') },
     { href: '/admin/venues', label: t('navVenues') },
+    { href: '/admin/court-hours', label: t('navCourtHours') },
+    { href: '/admin/feedback', label: t('navFeedback') },
     ...(isAdmin
       ? [
           { href: '/admin/players', label: t('navPlayers') },
           { href: '/admin/clubs', label: t('navClubs') },
           { href: '/admin/payments', label: t('navPayments') },
           { href: '/admin/users', label: t('users') },
+          { href: '/admin/messages', label: t('navMessages') },
         ]
       : []),
     // Site-wide settings and the full log are for owners (D79).

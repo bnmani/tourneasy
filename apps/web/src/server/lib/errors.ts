@@ -41,6 +41,9 @@ export type ErrorCode =
   | 'notScheduled'
   | 'drawNotPublished'
   | 'matchNotReady'
+  | 'playerOnCourt'
+  | 'matchNotScheduled'
+  | 'courtInUse'
   | 'nextMatchPlayed'
   | 'resultConflict'
   | 'stageExists'
@@ -49,6 +52,8 @@ export type ErrorCode =
   | 'newsAlreadyEmailed'
   | 'logoTooLarge'
   | 'logoInvalid'
+  | 'sponsorInvalid'
+  | 'sponsorLimit'
   | 'removeSelf'
   | 'removeStaff'
   | 'lastOwner'
@@ -56,6 +61,11 @@ export type ErrorCode =
   | 'mfaInvalid'
   | 'passkeyInvalid'
   | 'passkeyLimit'
+  | 'feedbackNoConsent'
+  | 'feedbackAlreadySent'
+  | 'feedbackNotOpen'
+  | 'matchLocked'
+  | 'checkInClosed'
   | 'purchasePending'
   | 'mfaAppRequired'
   | 'possibleDuplicate'
@@ -68,7 +78,18 @@ export type ErrorCode =
   | 'foodSoldOut'
   | 'emptyOrder'
   | 'enteredAgain'
-  | 'refundInProgress';
+  | 'refundInProgress'
+  | 'codeInvalid'
+  | 'codeUsed'
+  | 'courtHeld'
+  | 'matchNotDecided'
+  | 'takeoverClosed'
+  | 'takeoverPending'
+  | 'courtNotHeld'
+  | 'alreadyHolder'
+  | 'eventIdInUse'
+  | 'matchHasUmpireEvents'
+  | 'alertResolved';
 
 const HTTP_STATUS: Record<ErrorCode, number> = {
   enteredAgain: 409,
@@ -111,6 +132,9 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   notScheduled: 409,
   drawNotPublished: 409,
   matchNotReady: 409,
+  playerOnCourt: 409,
+  matchNotScheduled: 409,
+  courtInUse: 409,
   nextMatchPlayed: 409,
   resultConflict: 409,
   stageExists: 409,
@@ -119,6 +143,8 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   newsAlreadyEmailed: 409,
   logoTooLarge: 413,
   logoInvalid: 422,
+  sponsorInvalid: 422,
+  sponsorLimit: 409,
   removeSelf: 409,
   removeStaff: 409,
   lastOwner: 409,
@@ -126,6 +152,11 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   mfaInvalid: 401,
   passkeyInvalid: 401,
   passkeyLimit: 409,
+  feedbackNoConsent: 422,
+  feedbackAlreadySent: 409,
+  feedbackNotOpen: 409,
+  matchLocked: 409,
+  checkInClosed: 409,
   purchasePending: 409,
   mfaAppRequired: 401,
   possibleDuplicate: 409,
@@ -136,7 +167,18 @@ const HTTP_STATUS: Record<ErrorCode, number> = {
   foodUnavailable: 404,
   foodClosed: 409,
   foodSoldOut: 409,
+  codeInvalid: 422,
+  codeUsed: 409,
   emptyOrder: 422,
+  courtHeld: 409,
+  matchNotDecided: 409,
+  takeoverClosed: 409,
+  takeoverPending: 409,
+  courtNotHeld: 409,
+  alreadyHolder: 409,
+  eventIdInUse: 409,
+  matchHasUmpireEvents: 409,
+  alertResolved: 409,
 };
 
 export class AppError extends Error {

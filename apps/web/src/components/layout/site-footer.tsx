@@ -1,15 +1,11 @@
 import type { CSSProperties } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
-import { CONTACT_EMAIL } from '@/lib/site';
 import { pricingEnabled } from '@/server/services/pricing-service';
 import { Logo } from './logo';
 
-// On the dark band the badge is drawn light (and the shuttle dark), like the logo sheet.
-const invertedMark = {
-  '--primary': 'var(--hero-foreground)',
-  '--primary-foreground': 'var(--hero)',
-} as CSSProperties;
+// On the dark band the logo tile takes the band's own colour, so the mark sits on it without a box.
+const invertedMark = { '--logo-bg': 'var(--hero)' } as CSSProperties;
 
 export async function SiteFooter() {
   const t = await getTranslations('Footer');
@@ -18,8 +14,8 @@ export async function SiteFooter() {
 
   return (
     <footer className="bg-hero text-sm text-hero-muted">
-      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-hero-foreground" style={invertedMark}>
+      <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 lg:flex-row lg:items-center lg:justify-between">
+        <div className="shrink-0 text-hero-foreground" style={invertedMark}>
           {/* The logo carries the tagline, "Tournament made easy". */}
           <Logo />
         </div>
@@ -47,9 +43,9 @@ export async function SiteFooter() {
             </Link>
           </li>
           <li>
-            <a href={`mailto:${CONTACT_EMAIL}`} className="underline-offset-4 hover:underline">
+            <Link href="/contact" className="underline-offset-4 hover:underline">
               {t('contact')}
-            </a>
+            </Link>
           </li>
         </ul>
         {/* Year passed as a string so it isn't formatted as "2.026" in Dutch. */}

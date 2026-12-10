@@ -5,7 +5,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentRequestMeta, getActor } from '../auth/web';
 import { AppError, isAppError, type ErrorCode } from '../lib/errors';
-import { createCheckout, markShareAsPaid } from '../services/payment-service';
+import { createDiscountCode, setDiscountCodeActive } from '../services/entry-discount-service';
+import { createCheckout } from '../services/payment-service';
 import {
   clearPaymentSettings,
   lockSettings,
@@ -34,9 +35,12 @@ export type CheckoutResult =
   | { ok: false; error: ErrorCode };
 
 /** Opens (or reuses) the order for my unpaid shares; the dialog then shows Stripe's form. */
-export async function startCheckoutAction(participantIds: string[]): Promise<CheckoutResult> {
+export async function startCheckoutAction(
+  participantIds: string[],
+  code?: string,
+): Promise<CheckoutResult> {
   try {
-    const result = await createCheckout(await actorOrThrow(), { participantIds });
+    const result = await createCheckout(await actorOrThrow(), { participantIds, code });
     if (!result.clientSecret) revalidatePath('/', 'layout'); // fully covered by a discount
     return { ok: true, ...result };
   } catch (error) {
@@ -57,14 +61,28 @@ async function act(target: string, okStatus: string, work: () => Promise<unknown
   redirect(`${target}${target.includes('?') ? '&' : '?'}status=${status}`);
 }
 
-/** Organiser: a share was paid at the desk (cash / transfer). */
-export async function markPaidAction(
+/** Owner: entry discount codes (D111). */
+export async function createDiscountCodeAction(
   locale: AppLocale,
-  tournamentId: string,
-  participantId: string,
-) {
-  await act(`/${locale}/admin/tournaments/${tournamentId}/entries`, 'markedPaid', async () =>
-    markShareAsPaid(await actorOrThrow(), { participantId }, await currentRequestMeta()),
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  try {
+    await createDiscountCode(
+      await actorOrThrow(),
+      Object.fromEntries(formData.entries()),
+      await currentRequestMeta(),
+    );
+  } catch (error) {
+    return toFormState(error, formData);
+  }
+  revalidatePath('/', 'layout');
+  return { ok: true };
+}
+
+export async function setDiscountCodeActiveAction(locale: AppLocale, id: string, active: boolean) {
+  await act(`/${locale}/admin/payments/codes`, active ? 'codeOn' : 'codeOff', async () =>
+    setDiscountCodeActive(await actorOrThrow(), id, active, await currentRequestMeta()),
   );
 }
 
@@ -77,9 +95,14 @@ export async function reopenRefundAction(locale: AppLocale, refundId: string, ba
   );
 }
 
-export async function refundDecisionAction(locale: AppLocale, refundId: string, approve: boolean) {
+export async function refundDecisionAction(
+  locale: AppLocale,
+  refundId: string,
+  approve: boolean,
+  back?: string,
+) {
   await act(
-    `/${locale}/admin/payments`,
+    back?.startsWith(`/${locale}/admin`) ? back : `/${locale}/admin/payments`,
     approve ? 'refundApproved' : 'refundRejected',
     async () => {
       const actor = await actorOrThrow();

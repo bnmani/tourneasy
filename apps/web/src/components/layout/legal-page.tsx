@@ -1,14 +1,15 @@
 import { Fragment } from 'react';
+import { Link } from '@/i18n/navigation';
 import { CONTACT_EMAIL } from '@/lib/site';
 
-/** The contact address in a line becomes a mail link. */
-function withMailLink(text: string) {
+/** The contact address in a line links to the contact form. */
+function withContactLink(text: string) {
   return text.split(CONTACT_EMAIL).map((part, i) => (
     <Fragment key={i}>
       {i > 0 && (
-        <a href={`mailto:${CONTACT_EMAIL}`} className="underline underline-offset-4">
+        <Link href="/contact" className="underline underline-offset-4">
           {CONTACT_EMAIL}
-        </a>
+        </Link>
       )}
       {part}
     </Fragment>
@@ -51,11 +52,11 @@ export function LegalPage({
           ) : block.kind === 'ul' ? (
             <ul key={i} className="list-disc space-y-1 pl-6">
               {block.items.map((item, j) => (
-                <li key={j}>{withMailLink(item)}</li>
+                <li key={j}>{withContactLink(item)}</li>
               ))}
             </ul>
           ) : (
-            <p key={i}>{withMailLink(block.text)}</p>
+            <p key={i}>{withContactLink(block.text)}</p>
           ),
         )}
       </div>

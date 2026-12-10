@@ -116,6 +116,8 @@ class StripeGateway implements PaymentGateway {
         receipt_email: input.receiptEmail,
         // iDEAL, card, Bancontact … whatever is switched on in the Stripe dashboard.
         automatic_payment_methods: { enabled: true },
+        // No Link: players aren't offered to save their card or details for later payments.
+        excluded_payment_method_types: ['link'],
       },
       { idempotencyKey: input.idempotencyKey },
     );

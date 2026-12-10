@@ -31,6 +31,8 @@ type TemplateBody =
       url: string;
       /** Minutes left to pay when online payment is on; otherwise the "payment follows" note. */
       payWithinMinutes?: number;
+      /** The tournament's WhatsApp group (D111). */
+      whatsappUrl?: string;
     }
   | {
       kind: 'partnerInvite';
@@ -50,6 +52,16 @@ type TemplateBody =
     }
   | { kind: 'waitlistPromoted'; name: string; tournament: string; event: string; url: string }
   | { kind: 'entryWithdrawn'; name: string; tournament: string; event: string; byPartner: boolean }
+  | {
+      /** Organisers changed a doubles partner (D115), from the point of view of the reader. */
+      kind: 'partnerChange';
+      variant: 'changed' | 'removed' | 'left' | 'leftCancelled';
+      name: string;
+      partner: string;
+      tournament: string;
+      event: string;
+      url: string;
+    }
   | {
       kind: 'paymentReceipt';
       name: string;
@@ -131,7 +143,7 @@ export type ScheduleLine = {
 };
 export type ScheduleDay = { label: string; matches: ScheduleLine[] };
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -363,6 +375,7 @@ export function renderEmailWith(
         template.payWithinMinutes
           ? t('entryPayNow', { minutes: template.payWithinMinutes })
           : t('entryPay'),
+        ...(template.whatsappUrl ? [t('entryWhatsapp', { url: template.whatsappUrl })] : []),
       ];
       button = { label: t('entryButton'), url: template.url };
       break;
@@ -409,6 +422,23 @@ export function renderEmailWith(
         greeting,
         template.byPartner ? t('withdrawnByPartnerBody', params) : t('withdrawnBody', params),
       ];
+      break;
+    }
+    case 'partnerChange': {
+      const params = {
+        partner: template.partner,
+        event: template.event,
+        tournament: template.tournament,
+      };
+      const body = {
+        changed: 'partnerChangedBody',
+        removed: 'partnerRemovedBody',
+        left: 'partnerLeftBody',
+        leftCancelled: 'partnerLeftCancelledBody',
+      } as const;
+      subject = t('partnerChangeSubject', params);
+      paragraphs = [greeting, t(body[template.variant], params)];
+      button = { label: t('entryButton'), url: template.url };
       break;
     }
     case 'paymentReceipt': {

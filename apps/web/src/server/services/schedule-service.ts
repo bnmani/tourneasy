@@ -6,6 +6,8 @@
 import { prisma, type Prisma } from '@tourneasy/db';
 import {
   amsterdamLocalToUtc,
+  amsterdamToday,
+  applyEvents,
   defaultRestMinutes,
   slotMinutes,
   utcToAmsterdamLocal,
@@ -16,7 +18,9 @@ import {
   restConflicts,
   rulesForMatch,
   type FixedSlot,
+  type Game,
   type ScheduleMatch,
+  type ScoreEvent,
 } from '@tourneasy/shared';
 import { messages } from '@tourneasy/shared/i18n';
 import { z } from 'zod';
@@ -27,10 +31,12 @@ import { parseInput } from '../lib/validation';
 import { appUrl, siteUrl } from '../lib/urls';
 import type { ScheduleDay } from '../email/templates';
 import { enqueueEmails } from './notification-service';
-import { assertCanManageTournament } from './permissions';
+import { assertCan, assertCanManageTournament } from './permissions';
 import { eventText, fullName, publicName } from './registration-service';
 import type { Actor } from './session-service';
 import { emailLogo } from './logo-service';
+import { isCheckInClosed, isScoreLocked } from '../lib/match-lock';
+import { notifySchedulePushed } from './push-service';
 
 type Tx = Prisma.TransactionClient;
 
@@ -76,8 +82,11 @@ export const matchSelect = {
   loserNextMatchId: true,
   loserNextMatchSlot: true,
   winnerEntryId: true,
+  umpireStartServer: true,
   startedAt: true,
   completedAt: true,
+  lockedAt: true,
+  scoreUnlockedAt: true,
   entryA: { select: entrySelect },
   entryB: { select: entrySelect },
   sets: { orderBy: { setNumber: 'asc' }, select: { setNumber: true, scoreA: true, scoreB: true } },
@@ -168,22 +177,36 @@ async function loadTournament(tournamentId: string) {
 }
 type TournamentRow = Awaited<ReturnType<typeof loadTournament>>;
 
-/** The tournament's courts (created for the venue on first use). */
+/**
+ * The tournament's courts (created for the venue on first use). One read when they all exist,
+ * which is nearly always: this runs on every schedule page load (D124).
+ */
 async function ensureCourts(tx: Tx | typeof prisma, t: TournamentRow) {
   if (!t.venue) throw new AppError('noVenue');
   const count = t.courtsAvailable ?? t.venue.numberOfCourts;
-  for (let n = 1; n <= count; n++) {
-    await tx.court.upsert({
-      where: { venueId_number: { venueId: t.venue.id, number: n } },
-      create: { venueId: t.venue.id, number: n },
-      update: {},
+  const find = () =>
+    tx.court.findMany({
+      where: { venueId: t.venue!.id, number: { lte: count } },
+      orderBy: { number: 'asc' },
+      select: { id: true, number: true, name: true },
     });
-  }
-  return tx.court.findMany({
-    where: { venueId: t.venue.id, number: { lte: count } },
-    orderBy: { number: 'asc' },
-    select: { id: true, number: true, name: true },
+  const existing = await find();
+  if (existing.length >= count) return existing;
+  const have = new Set(existing.map((c) => c.number));
+  await tx.court.createMany({
+    data: Array.from({ length: count }, (_, i) => i + 1)
+      .filter((n) => !have.has(n))
+      .map((number) => ({ venueId: t.venue!.id, number })),
+    skipDuplicates: true,
   });
+  return find();
+}
+
+/** The tournament's courts, for the match desk (D126). */
+export async function deskCourts(actor: Actor, tournamentId: string) {
+  await assertCanManageTournament(actor, tournamentId);
+  const t = await loadTournament(tournamentId);
+  return t.venue ? ensureCourts(prisma, t) : [];
 }
 
 /** Playing days in UTC: each tournament day from the start time to the end time (Dutch time). */
@@ -236,6 +259,15 @@ const minutesFor = (m: MatchRow, t: Pick<TournamentRow, 'matchMinutes' | 'single
     t,
   );
 
+/**
+ * Court times whose match is gone (a draw was made again or removed: the link is set to null,
+ * the time stays). They mean nothing, but they block the court, so planning and moving a match
+ * would hit the "court taken" rule on a time nobody sees (D118).
+ */
+async function clearOrphanSlots(tx: Tx, tournamentId: string) {
+  await tx.courtSlot.deleteMany({ where: { tournamentId, matchId: null } });
+}
+
 const proposeSchema = z.object({ mode: z.enum(['all', 'remaining']).default('all') });
 
 /**
@@ -248,7 +280,7 @@ export async function proposeTournamentSchedule(
   input: unknown,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'draws');
   const { mode } = parseInput(proposeSchema, input ?? {});
   const t = await loadTournament(tournamentId);
   const courts = await ensureCourts(prisma, t);
@@ -315,6 +347,7 @@ export async function proposeTournamentSchedule(
   );
   await prisma.$transaction(
     async (tx) => {
+      await clearOrphanSlots(tx, tournamentId);
       await tx.courtSlot.deleteMany({
         where: { tournamentId, matchId: { in: plan.map((p) => p.id) } },
       });
@@ -373,9 +406,25 @@ async function matchTournament(matchId: string) {
 }
 
 /** Puts a match on a court at a time (by hand). Refused when the court is taken then. */
+/** Like moveMatch, but does nothing when the match already has this court and time. */
+export async function placeMatch(actor: Actor, matchId: string, input: unknown, meta: RequestMeta) {
+  const { courtId, startsAt } = parseInput(moveSchema, input);
+  const slot = await prisma.courtSlot.findUnique({
+    where: { matchId },
+    select: { courtId: true, startsAt: true },
+  });
+  const start = amsterdamLocalToUtc(startsAt);
+  if (slot && start && slot.courtId === courtId && slot.startsAt.getTime() === start.getTime()) {
+    const m = await matchTournament(matchId);
+    await assertCan(actor, m.tournamentId, 'draws');
+    return;
+  }
+  await moveMatch(actor, matchId, input, meta);
+}
+
 export async function moveMatch(actor: Actor, matchId: string, input: unknown, meta: RequestMeta) {
   const m = await matchTournament(matchId);
-  await assertCanManageTournament(actor, m.tournamentId);
+  await assertCan(actor, m.tournamentId, 'draws');
   const { courtId, startsAt } = parseInput(moveSchema, input);
   const t = await loadTournament(m.tournamentId);
   const courts = await ensureCourts(prisma, t);
@@ -387,6 +436,7 @@ export async function moveMatch(actor: Actor, matchId: string, input: unknown, m
   const end = new Date(start.getTime() + minutesFor(row, t) * 60_000);
   try {
     await prisma.$transaction(async (tx) => {
+      await clearOrphanSlots(tx, t.id);
       // Update in place, so a moved match counts as "changed" rather than "new".
       await tx.courtSlot.upsert({
         where: { matchId },
@@ -426,7 +476,7 @@ export async function swapMatches(actor: Actor, input: unknown, meta: RequestMet
   const [ma, mb] = await Promise.all([matchTournament(a), matchTournament(b)]);
   if (ma.tournamentId !== mb.tournamentId)
     throw new AppError('validation', { fields: { b: 'invalid' } });
-  await assertCanManageTournament(actor, ma.tournamentId);
+  await assertCan(actor, ma.tournamentId, 'draws');
   const slots = await prisma.courtSlot.findMany({ where: { matchId: { in: [a, b] } } });
   const sa = slots.find((s) => s.matchId === a);
   const sb = slots.find((s) => s.matchId === b);
@@ -478,7 +528,7 @@ export async function swapMatches(actor: Actor, input: unknown, meta: RequestMet
 
 export async function unscheduleMatch(actor: Actor, matchId: string, meta: RequestMeta) {
   const m = await matchTournament(matchId);
-  await assertCanManageTournament(actor, m.tournamentId);
+  await assertCan(actor, m.tournamentId, 'draws');
   if (m.status !== 'SCHEDULED') throw new AppError('drawStarted');
   await prisma.$transaction(async (tx) => {
     await tx.courtSlot.deleteMany({ where: { matchId } });
@@ -498,7 +548,7 @@ export async function publishSchedule(
   publish: boolean,
   meta: RequestMeta,
 ) {
-  await assertCanManageTournament(actor, tournamentId);
+  await assertCan(actor, tournamentId, 'draws');
   await prisma.$transaction(async (tx) => {
     await tx.courtSlot.updateMany({ where: { tournamentId }, data: { isPublished: publish } });
     // Stamped after the slots, so only later changes count as "changed".
@@ -650,13 +700,20 @@ async function notifySchedule(
         };
       }),
   );
+  void notifySchedulePushed(
+    [...targets]
+      .map((playerId) => accountOf.get(playerId)?.userId)
+      .filter((id): id is string => !!id),
+    { name: t.name, slug: t.slug },
+    opts.changed,
+  );
 }
 
 /** Round name for lists: "Finale", "Halve finale", "Poule A · ronde 2", "Herkansing ronde 3". */
 /**
  * Where a match sits, for the schedule and the desk: the knockout round by name (final,
  * semi-final, quarter-final, last 16/32…), or the stage and round before it (group, round
- * robin, preliminary rounds, Swiss).
+ * robin, preliminary rounds).
  */
 export function roundLabel(m: MatchRow, locale: 'nl' | 'en') {
   const d = messages[locale].Draws as Record<string, string>;
@@ -674,11 +731,7 @@ export function roundLabel(m: MatchRow, locale: 'nl' | 'en') {
   const round = fill('round', { round: m.round }).toLowerCase();
   if (m.draw.name) return `${fill('group', { name: m.draw.name })} · ${round}`;
   const stage =
-    m.draw.type === 'SWISS'
-      ? fill('swiss')
-      : m.draw.type === 'HYBRID_ROUND_ROBIN_KNOCKOUT'
-        ? fill('hybrid')
-        : fill('roundRobinShort');
+    m.draw.type === 'HYBRID_ROUND_ROBIN_KNOCKOUT' ? fill('hybrid') : fill('roundRobinShort');
   return `${stage} · ${round}`;
 }
 
@@ -698,6 +751,49 @@ export function knockoutRoundName(
 
 export type ScheduleItem = ReturnType<typeof toItem>;
 
+/** Null when the match has no stored start server: the replay can't be trusted then. */
+type LiveScore = { games: Game[] | null; serving: 'A' | 'B' | null };
+
+/**
+ * Current score and server of the matches umpires are scoring (in progress, or sent to the
+ * desk but not confirmed yet): the full stored log replayed from [] with the chosen first server.
+ * Only games and serving leave this function; the rows carry no umpire or event id.
+ */
+async function liveScores(matches: MatchRow[]): Promise<Map<string, LiveScore>> {
+  const scoring = matches.filter((m) => m.status === 'IN_PROGRESS' || m.status === 'AWAITING_DESK');
+  const out = new Map<string, LiveScore>();
+  if (scoring.length === 0) return out;
+  const rows = await prisma.umpireEvent.findMany({
+    where: { matchId: { in: scoring.map((m) => m.id) } },
+    orderBy: [{ matchId: 'asc' }, { seq: 'asc' }],
+    select: { id: true, matchId: true, kind: true, side: true },
+  });
+  const byMatch = new Map<string, ScoreEvent[]>();
+  for (const r of rows) {
+    const log = byMatch.get(r.matchId) ?? [];
+    log.push({ id: r.id, kind: r.kind, ...(r.side ? { side: r.side } : {}) });
+    byMatch.set(r.matchId, log);
+  }
+  for (const m of scoring) {
+    // No start server stored: showing a guessed server and a score built on it would mislead.
+    if (!m.umpireStartServer) {
+      out.set(m.id, { games: null, serving: null });
+      continue;
+    }
+    const rules = rulesForMatch(m.draw.event, { ...m.draw, round: m.round, bracket: m.bracket });
+    const { games, serving, rejected } = applyEvents(
+      [],
+      byMatch.get(m.id) ?? [],
+      rules,
+      m.umpireStartServer,
+    );
+    // A stored log the rules refuse is corrupt: say so (match id and reason only), keep the score.
+    if (rejected) console.warn('[live] umpire log rejected', { matchId: m.id, reason: rejected });
+    out.set(m.id, { games, serving });
+  }
+  return out;
+}
+
 function toItem(
   m: MatchRow,
   locale: 'nl' | 'en',
@@ -707,7 +803,10 @@ function toItem(
   firstDay?: string,
   /** For public pages and dashboards: under-16s by first name and initial (D83). */
   publicView = false,
+  /** Replayed umpire scores by match id, for matches still being scored. */
+  live?: Map<string, LiveScore>,
 ) {
+  const liveScore = live?.get(m.id);
   const placeholder = (slot: 'A' | 'B') => {
     const feeder = nums.feeders.get(`${m.id}${slot}`);
     const n = feeder ? nums.numberOf.get(feeder.matchId) : undefined;
@@ -730,6 +829,14 @@ function toItem(
     bEntryId: m.entryB?.id ?? null,
     winnerEntryId: m.winnerEntryId,
     sets: m.sets,
+    // Live fields: a confirmed match shows only the desk's MatchSet, never the umpire log.
+    games:
+      m.status === 'COMPLETED'
+        ? m.sets.map((x): Game => [x.scoreA, x.scoreB])
+        : liveScore
+          ? liveScore.games
+          : [],
+    serving: m.status === 'COMPLETED' ? null : (liveScore?.serving ?? null),
     players: [...sidePlayers(m.entryA), ...sidePlayers(m.entryB)],
     court: m.slot?.court ?? null,
     startsAt: m.slot?.startsAt ?? null,
@@ -747,6 +854,7 @@ function toItem(
       (e) =>
         e?.registration?.participants.map((p) => ({
           id: p.id,
+          playerId: p.player.id,
           name: fullName(p.player),
           // Checked in for this match's day (D74): later tournament days start fresh.
           checkedIn: firstDay
@@ -824,8 +932,9 @@ async function numbering(tournamentId: string): Promise<Numbering> {
 export async function getSchedule(actor: Actor, tournamentId: string, locale = actor.locale) {
   await assertCanManageTournament(actor, tournamentId);
   const t = await loadTournament(tournamentId);
-  const courts = t.venue ? await ensureCourts(prisma, t) : [];
-  const [matches, feeders] = await Promise.all([
+  // Independent reads, together: the wait is the slowest one, not the sum (D124).
+  const [courts, matches, feeders] = await Promise.all([
+    t.venue ? ensureCourts(prisma, t) : Promise.resolve([]),
     tournamentMatches(tournamentId),
     numbering(tournamentId),
   ]);
@@ -867,7 +976,9 @@ export async function publicSchedule(slug: string, locale: 'nl' | 'en') {
   if (!t) throw new AppError('notFound');
   if (!t.schedulePublishedAt) return { published: false as const, items: [], unplanned: [] };
   const [matches, feeders] = await Promise.all([tournamentMatches(t.id), numbering(t.id)]);
-  const item = (m: MatchRow) => toItem(m, locale, t.schedulePublishedAt, feeders, undefined, true);
+  const live = await liveScores(matches);
+  const item = (m: MatchRow) =>
+    toItem(m, locale, t.schedulePublishedAt, feeders, undefined, true, live);
   return {
     published: true as const,
     items: matches.filter((m) => m.slot).map(item),
@@ -957,19 +1068,19 @@ export async function matchesOfPlayers(
 }
 
 /** My matches (published schedules only), upcoming first, then played ones. */
-export async function myMatches(actor: Actor) {
+export async function myMatches(actor: Actor, locale: 'nl' | 'en' = actor.locale) {
   const player = await prisma.playerProfile.findFirst({
     where: { userId: actor.userId, deletedAt: null },
     select: { id: true },
   });
-  return player ? matchesOfPlayers([player.id], actor.locale) : [];
+  return player ? matchesOfPlayers([player.id], locale) : [];
 }
 
 /** Desk view: every match of the published draws with what the desk needs, per filter. */
 export async function deskMatches(
   actor: Actor,
   tournamentId: string,
-  view: 'now' | 'next' | 'open' | 'done',
+  view: 'now' | 'next' | 'done',
   locale = actor.locale,
 ) {
   await assertCanManageTournament(actor, tournamentId);
@@ -981,20 +1092,119 @@ export async function deskMatches(
   const items = matches.map((m) => ({
     ...toItem(m, locale, t.schedulePublishedAt, feeders, t.startsOn.toISOString().slice(0, 10)),
     version: m.version,
+    locked: isScoreLocked(m),
+    checkInClosed: isCheckInClosed(m),
     // Score boxes per match: the knockout scoring where it applies (D61).
     bestOf: rulesForMatch(m.draw.event, { ...m.draw, round: m.round, bracket: m.bracket }).bestOf,
     ready: !!m.entryA?.registration && !!m.entryB?.registration,
   }));
+  // Who and which courts are on court now (D116): waiting matches show it per player and
+  // can't go on court until that match's result is in.
+  const playing = items.filter((i) => i.status === 'IN_PROGRESS' || i.status === 'CALLED');
+  const playerCourt = new Map<string, number | null>();
+  for (const i of playing)
+    for (const p of i.checkIn.flat()) playerCourt.set(p.playerId, i.court?.number ?? null);
+  const courtMatch = new Map(
+    playing.filter((i) => i.court).map((i) => [i.court!.id, i.number] as const),
+  );
+  const withBusy = items.map((i) => {
+    if (i.status !== 'SCHEDULED' && i.status !== 'CALLED') return { ...i, busy: null };
+    const players = i.checkIn
+      .flat()
+      .filter((p) => playerCourt.has(p.playerId))
+      .map((p) => ({ id: p.id, name: p.name, court: playerCourt.get(p.playerId) ?? null }));
+    const courtBusy = i.court ? (courtMatch.get(i.court.id) ?? null) : null;
+    return { ...i, busy: players.length || courtBusy ? { players, courtMatch: courtBusy } : null };
+  });
+  // Semi-finals that can swap a team with the other semi-final (D130).
+  const semiOf = new Map<string, typeof withBusy>();
+  const roundsOf = new Map<string, number>();
+  for (const m of matches)
+    if (m.bracket === 'W' && m.draw.type !== 'DOUBLE_KNOCKOUT')
+      roundsOf.set(m.draw.id, Math.max(roundsOf.get(m.draw.id) ?? 0, m.round));
+  const drawOfMatch = new Map(matches.map((m) => [m.id, m] as const));
+  for (const i of withBusy) {
+    const m = drawOfMatch.get(i.id)!;
+    if (m.bracket !== 'W' || m.round !== (roundsOf.get(m.draw.id) ?? 0) - 1) continue;
+    semiOf.set(m.draw.id, [...(semiOf.get(m.draw.id) ?? []), i]);
+  }
+  const withSwap = withBusy.map((i) => {
+    const m = drawOfMatch.get(i.id)!;
+    const pair = semiOf.get(m.draw.id);
+    const other = pair?.length === 2 ? pair.find((p) => p.id !== i.id) : undefined;
+    const open = (s: string) => s === 'SCHEDULED' || s === 'CALLED';
+    if (
+      !actor.roles.includes('OWNER') ||
+      !other ||
+      !open(i.status) ||
+      !open(other.status) ||
+      !i.aEntryId ||
+      !i.bEntryId
+    )
+      return { ...i, swap: null };
+    if (!other.aEntryId || !other.bEntryId) return { ...i, swap: null };
+    return {
+      ...i,
+      swap: {
+        otherId: other.id,
+        otherNumber: other.number,
+        mine: [
+          { side: 'A' as const, name: i.a ?? '' },
+          { side: 'B' as const, name: i.b ?? '' },
+        ],
+        theirs: [
+          { side: 'A' as const, name: other.a ?? '' },
+          { side: 'B' as const, name: other.b ?? '' },
+        ],
+      },
+    };
+  });
   const done = (s: string) => s === 'COMPLETED' || s === 'WALKOVER' || s === 'RETIRED';
   const filtered =
     view === 'now'
-      ? items.filter((i) => i.status === 'IN_PROGRESS' || i.status === 'CALLED')
+      ? // On court: by court number, then by time, so the courts always read in the same order.
+        withSwap
+          .filter(
+            (i) =>
+              i.status === 'IN_PROGRESS' || i.status === 'CALLED' || i.status === 'AWAITING_DESK',
+          )
+          .sort(
+            (a, b) =>
+              (a.court?.number ?? Number.MAX_SAFE_INTEGER) -
+                (b.court?.number ?? Number.MAX_SAFE_INTEGER) ||
+              (a.startsAt?.getTime() ?? 0) - (b.startsAt?.getTime() ?? 0),
+          )
       : view === 'next'
-        ? items.filter((i) => i.status === 'SCHEDULED' && i.ready).slice(0, 30)
-        : view === 'open'
-          ? items.filter((i) => !done(i.status))
-          : items.filter((i) => done(i.status)).reverse();
-  return { tournament: t, items: filtered };
+        ? withSwap.filter((i) => i.status === 'SCHEDULED' && i.ready)
+        : withSwap.filter((i) => done(i.status)).reverse();
+  // Courts in use at this venue, by number: any tournament's match on court today counts.
+  // Matches from earlier days left on court (no result entered) don't block a court.
+  const today = amsterdamToday();
+  const nextDay = new Date(Date.parse(`${today}T12:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+  const venueBusy = t.venue
+    ? await prisma.match.findMany({
+        where: {
+          status: { in: ['IN_PROGRESS', 'CALLED'] },
+          slot: {
+            court: { venueId: t.venue.id },
+            startsAt: {
+              gte: amsterdamLocalToUtc(`${today}T00:00`)!,
+              lt: amsterdamLocalToUtc(`${nextDay}T00:00`)!,
+            },
+          },
+        },
+        select: { slot: { select: { court: { select: { number: true } } } } },
+      })
+    : [];
+  const busyCourts = [...new Set(venueBusy.map((m) => m.slot?.court.number))]
+    .filter((n): n is number => typeof n === 'number')
+    .sort((a, b) => a - b);
+  // Next also lists the matches still waiting for players, below the ready ones.
+  const waiting =
+    view === 'next' ? withSwap.filter((i) => i.status === 'SCHEDULED' && !i.ready) : [];
+  return { tournament: t, items: filtered, waiting, busyCourts };
 }
 
 /**
@@ -1018,8 +1228,9 @@ export async function liveMatches(locale: 'nl' | 'en', slug?: string, now = new 
   const out = [];
   for (const t of tournaments) {
     const [matches, feeders] = await Promise.all([tournamentMatches(t.id), numbering(t.id)]);
+    const live = await liveScores(matches);
     const items = matches.map((m) =>
-      toItem(m, locale, t.schedulePublishedAt, feeders, undefined, true),
+      toItem(m, locale, t.schedulePublishedAt, feeders, undefined, true, live),
     );
     const onCourt = items.filter((i) => i.status === 'IN_PROGRESS' || i.status === 'CALLED');
     const next = items

@@ -155,7 +155,7 @@ describe('draws', () => {
     expect(draws.map((d) => d.matches.length)).toEqual([6, 6]);
   });
 
-  it('pairs hybrid entries with the set number of opponents and Swiss by seed', async () => {
+  it('pairs hybrid entries with the set number of opponents', async () => {
     const actor = await admin();
     const { event } = await setup('HYBRID_ROUND_ROBIN_KNOCKOUT', 8, {
       matchesPerEntry: 3,
@@ -164,11 +164,6 @@ describe('draws', () => {
     await generateDraw(actor, event.id, meta, seededRng(5));
     const hybrid = (await getDrawSetup(actor, event.id)).draws[0]!;
     expect(hybrid.matches).toHaveLength(12); // 8 × 3 / 2
-
-    await prisma.tournamentEvent.update({ where: { id: event.id }, data: { drawType: 'SWISS' } });
-    await generateDraw(actor, event.id, meta, seededRng(6));
-    const swiss = (await getDrawSetup(actor, event.id)).draws[0]!;
-    expect(swiss.matches).toHaveLength(4);
   });
 
   it('needs enough entries and closed entries before publishing', async () => {

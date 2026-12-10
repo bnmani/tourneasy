@@ -24,6 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     '/venues',
     '/clubs',
     '/help',
+    '/contact',
     '/privacy',
     '/terms',
   ];

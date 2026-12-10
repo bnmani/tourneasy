@@ -71,3 +71,47 @@ export async function assertCanManageTournament(
   if (!(await canManageTournament(actor, tournamentId))) throw new AppError('notFound');
   return actor;
 }
+
+/**
+ * What an assigned organiser may change (set per organiser by an admin). Reading stays open to
+ * every organiser of the tournament; admins can always do everything.
+ */
+export type OrganiserRight = 'entries' | 'draws' | 'results' | 'refund';
+
+const RIGHT_COLUMN = {
+  entries: 'canManageEntries',
+  draws: 'canManageDraws',
+  results: 'canEnterResults',
+  refund: 'canRefund',
+} as const satisfies Record<OrganiserRight, string>;
+
+async function rightStatus(
+  actor: Actor,
+  tournamentId: string,
+  right: OrganiserRight,
+): Promise<'ok' | 'forbidden' | 'notFound'> {
+  if (isAdmin(actor)) return 'ok';
+  if (!actor.roles.includes(Role.ORGANISER)) return 'notFound';
+  const link = await prisma.tournamentOrganiser.findUnique({
+    where: { tournamentId_userId: { tournamentId, userId: actor.userId } },
+  });
+  // Not assigned looks like not found; assigned without this right is a plain "not allowed".
+  if (!link) return 'notFound';
+  return link[RIGHT_COLUMN[right]] ? 'ok' : 'forbidden';
+}
+
+/** For screens: show a button only to someone who may press it. */
+export async function can(actor: Actor, tournamentId: string, right: OrganiserRight) {
+  return (await rightStatus(actor, tournamentId, right)) === 'ok';
+}
+
+export async function assertCan(
+  actor: Actor | null,
+  tournamentId: string,
+  right: OrganiserRight,
+): Promise<Actor> {
+  if (!actor) throw new AppError('unauthorized');
+  const status = await rightStatus(actor, tournamentId, right);
+  if (status !== 'ok') throw new AppError(status);
+  return actor;
+}

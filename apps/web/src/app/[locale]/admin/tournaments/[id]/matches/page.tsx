@@ -1,5 +1,6 @@
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Lock } from 'lucide-react';
 import type { Metadata } from 'next';
+import { Fragment } from 'react';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { PageHeader, StatusNotice } from '@/components/admin/ui';
@@ -11,18 +12,29 @@ import { cn } from '@/lib/utils';
 import {
   knockoutStageAction,
   quickCheckInAction,
-  quickStartMatchAction,
+  quickLockAllPlayedAction,
+  quickResultAction,
+  quickLockMatchAction,
+  quickPlaceAndStartAction,
+  quickSwapTeamsAction,
+  quickUnlockMatchAction,
   quickUnstartMatchAction,
   removeStageAction,
   quickWalkoverAction,
-  resultAction,
   retireAction,
-  swissRoundAction,
   walkoverAction,
 } from '@/server/actions/match-actions';
 import { requirePortal } from '@/server/auth/web';
 import { CheckInList } from '@/components/desk/check-in-list';
-import { CheckInToggle, QuickButton } from '@/components/desk/quick-buttons';
+import { WalkoverOrRetirement } from '@/components/desk/walkover-or-retirement';
+import {
+  CheckInToggle,
+  ScoreForm,
+  QuickButton,
+  QuickPlaceAction,
+  SwapTeamsForm,
+} from '@/components/desk/quick-buttons';
+import { AlertBadge, AlertPanel, UmpireReview } from '@/components/desk/umpire-review';
 import { AutoRefresh } from '@/components/matches/auto-refresh';
 import { amsterdamDay, checkInList } from '@/server/services/checkin-service';
 import type { Actor } from '@/server/services/session-service';
@@ -31,10 +43,12 @@ import type { AppLocale } from '@tourneasy/shared/i18n';
 import { isAppError } from '@/server/lib/errors';
 import { drawOverview } from '@/server/services/draw-service';
 import { stageStatus } from '@/server/services/results-service';
-import { deskMatches } from '@/server/services/schedule-service';
+import { isOwner } from '@/server/services/permissions';
+import { deskCourts, deskMatches } from '@/server/services/schedule-service';
+import { deskAlerts, umpireDeskReview } from '@/server/services/umpire-scoring-service';
 
 type Props = { params: Promise<{ locale: string; id: string }>; searchParams: SearchParams };
-const VIEWS = ['checkin', 'now', 'next', 'open', 'done'] as const;
+const VIEWS = ['checkin', 'now', 'next', 'done'] as const;
 type View = (typeof VIEWS)[number];
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -51,6 +65,7 @@ export default async function DeskPage({ params, searchParams }: Props) {
   const locale = await pageLocale(params);
   const { id } = await params;
   const actor = await requirePortal(locale);
+  const owner = isOwner(actor);
   const query = await searchParams;
   const requested = firstParam(query.view);
   const view: View = (VIEWS as readonly string[]).includes(requested ?? '')
@@ -63,23 +78,23 @@ export default async function DeskPage({ params, searchParams }: Props) {
     },
   );
   if (!desk) notFound();
-  const events = await drawOverview(actor, id);
+  const events = await drawOverview(actor, id, locale);
   const stages = await Promise.all(
     events
       .filter((e) => e.status === 'PUBLISHED')
       .map(async (e) => ({ ...e, ...(await stageStatus(e.id)) })),
   );
   const td = await getTranslations('Admin.desk');
-  // After a refused score, refill what was typed for that match.
-  const [enteredId, enteredGames] = (firstParam(query.entered) ?? '').split('~');
-  const refill =
-    firstParam(query.status) !== 'resultSaved' && enteredId
-      ? (enteredGames ?? '')
-          .split('.')
-          .filter(Boolean)
-          .map((g) => g.split('-').map(Number) as [number, number])
-      : null;
-
+  const courts = await deskCourts(actor, id);
+  // Umpire scoring: open take-over alerts, and what each match waiting for the desk holds.
+  const alerts = await deskAlerts(actor, id);
+  const reviews = new Map(
+    await Promise.all(
+      desk.items
+        .filter((i) => i.status === 'AWAITING_DESK')
+        .map(async (i) => [i.id, await umpireDeskReview(actor, i.id)] as const),
+    ),
+  );
   // No-show (D74): this long after the start, someone on a side isn't checked in yet. With
   // exactly one side complete, offer that side the walkover (never automatic).
   // Server component, rendered afresh on every refresh: reading the clock here is intended.
@@ -113,6 +128,7 @@ export default async function DeskPage({ params, searchParams }: Props) {
         intro={td('intro')}
         actions={
           <>
+            <AlertBadge alerts={alerts} />
             <Button asChild variant="outline">
               <Link href={`/admin/tournaments/${id}/schedule`}>{td('schedule')}</Link>
             </Button>
@@ -124,38 +140,31 @@ export default async function DeskPage({ params, searchParams }: Props) {
         params={{ game: firstParam(query.game) ?? '' }}
       />
 
-      {stages.some((s) => s.canKnockout || s.canNextSwissRound) && (
+      <AlertPanel alerts={alerts} locale={locale} />
+
+      {stages.some((s) => s.canKnockout) && (
         <section className="space-y-2 rounded-lg border border-brand/40 bg-brand/10 p-4 text-sm">
           {stages
-            .filter((s) => s.canKnockout || s.canNextSwissRound)
+            .filter((s) => s.canKnockout)
             .map((s) => (
               <form
                 key={s.id}
-                action={(s.canKnockout ? knockoutStageAction : swissRoundAction).bind(
-                  null,
-                  locale,
-                  id,
-                  s.id,
-                )}
+                action={knockoutStageAction.bind(null, locale, id, s.id)}
                 className="flex flex-wrap items-center justify-between gap-2"
               >
-                <span>
-                  {s.canKnockout
-                    ? td('groupsDone', { event: s.label })
-                    : td('swissRoundDone', { event: s.label })}
-                </span>
+                <span>{td('groupsDone', { event: s.label })}</span>
                 <Button type="submit" size="sm">
-                  {s.canKnockout ? td('makeKnockout') : td('nextRound')}
+                  {td('makeKnockout')}
                 </Button>
               </form>
             ))}
         </section>
       )}
-      {stages.some((s) => s.canRemoveKnockout || s.canRemoveSwissRound) && (
+      {stages.some((s) => s.canRemoveKnockout) && (
         // A stage made before a result was corrected can go again while unplayed (D99).
         <section className="space-y-2 rounded-lg border p-4 text-sm">
           {stages
-            .filter((s) => s.canRemoveKnockout || s.canRemoveSwissRound)
+            .filter((s) => s.canRemoveKnockout)
             .map((s) => (
               <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-muted-foreground">
@@ -164,19 +173,10 @@ export default async function DeskPage({ params, searchParams }: Props) {
                 <QuickButton
                   size="sm"
                   variant="outline"
-                  action={removeStageAction.bind(
-                    null,
-                    s.id,
-                    s.canRemoveKnockout ? 'knockout' : 'swiss',
-                  )}
-                  confirm={td(
-                    s.canRemoveKnockout ? 'removeKnockoutConfirm' : 'removeRoundConfirm',
-                    {
-                      event: s.label,
-                    },
-                  )}
+                  action={removeStageAction.bind(null, s.id)}
+                  confirm={td('removeKnockoutConfirm', { event: s.label })}
                 >
-                  {td(s.canRemoveKnockout ? 'removeKnockout' : 'removeRound')}
+                  {td('removeKnockout')}
                 </QuickButton>
               </div>
             ))}
@@ -198,217 +198,281 @@ export default async function DeskPage({ params, searchParams }: Props) {
             {td(`view.${v}`)}
           </Link>
         ))}
+        {/* Courts at a glance, by number: orange when in use anywhere at the venue, green when free. */}
+        <span className="ml-auto flex shrink-0 items-center gap-1 pl-2">
+          {courts.map((c) => {
+            const busy = desk.busyCourts.includes(c.number);
+            return (
+              <span
+                key={c.id}
+                role="img"
+                aria-label={td(busy ? 'courtBusy' : 'courtFree', { number: c.number })}
+                title={td(busy ? 'courtBusy' : 'courtFree', { number: c.number })}
+                className={cn(
+                  'inline-flex size-6 shrink-0 items-center justify-center rounded-full border text-[11px] font-semibold tabular-nums',
+                  'text-black',
+                  busy ? 'border-[#FF7A3D] bg-[#FF7A3D]' : 'border-[#C8F135] bg-[#C8F135]',
+                )}
+              >
+                {c.number}
+              </span>
+            );
+          })}
+        </span>
+        {owner && (
+          <QuickButton
+            size="sm"
+            variant="outline"
+            className="ml-3 shrink-0"
+            action={quickLockAllPlayedAction.bind(null, id)}
+            confirm={td('lockAllConfirm')}
+          >
+            {td('lockAll')}
+          </QuickButton>
+        )}
       </nav>
 
       {view === 'checkin' ? (
         <CheckInView actor={actor} tournamentId={id} locale={locale} day={firstParam(query.day)} />
-      ) : desk.items.length === 0 ? (
+      ) : desk.items.length === 0 && desk.waiting.length === 0 ? (
         <p className="text-muted-foreground">{td('empty')}</p>
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
-          {desk.items.map((item) => {
-            const done = ['COMPLETED', 'WALKOVER', 'RETIRED'].includes(item.status);
-            const games = Array.from({ length: item.bestOf }, (_, i) => i + 1);
-            return (
-              <MatchLine key={item.id} item={item} locale={locale}>
-                {item.ready && (
-                  <div className="space-y-3 border-t pt-3">
-                    {noShow(item) && (
-                      <div
-                        role="alert"
-                        className="space-y-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-sm"
-                      >
-                        <p className="font-medium">
-                          {td('noShow', {
-                            names: noShow(item)!.missing.join(', '),
-                            minutes: noShow(item)!.late,
-                          })}
-                        </p>
-                        {noShow(item)!.winner && (
-                          <QuickButton
-                            size="sm"
-                            variant="outline"
-                            action={quickWalkoverAction.bind(null, item.id, noShow(item)!.winner!)}
-                            confirm={td('noShowConfirm', { name: noShow(item)!.winnerName })}
+        <div className="space-y-4">
+          {desk.items.length > 0 && (
+            <div className="grid gap-3 lg:grid-cols-2">
+              {desk.items.map((item) => {
+                const done = ['COMPLETED', 'WALKOVER', 'RETIRED'].includes(item.status);
+                const locked = done && item.locked;
+                const games = Array.from({ length: item.bestOf }, (_, i) => i + 1);
+                return (
+                  <MatchLine key={item.id} item={item} locale={locale}>
+                    {item.status === 'AWAITING_DESK' && reviews.has(item.id) && (
+                      <UmpireReview
+                        matchId={item.id}
+                        names={{ A: item.a ?? '', B: item.b ?? '' }}
+                        bestOf={item.bestOf}
+                        review={reviews.get(item.id)!}
+                        locale={locale}
+                      />
+                    )}
+                    {item.ready && item.status !== 'AWAITING_DESK' && (
+                      <div className="space-y-3 border-t pt-3">
+                        {noShow(item) && (
+                          <div
+                            role="alert"
+                            className="space-y-2 rounded-md border border-amber-500/60 bg-amber-500/10 p-2 text-sm"
                           >
-                            {td('noShowWalkover', { name: noShow(item)!.winnerName })}
-                          </QuickButton>
+                            <p className="font-medium">
+                              {td('noShow', {
+                                names: noShow(item)!.missing.join(', '),
+                                minutes: noShow(item)!.late,
+                              })}
+                            </p>
+                            {noShow(item)!.winner && (
+                              <QuickButton
+                                size="sm"
+                                variant="outline"
+                                action={quickWalkoverAction.bind(
+                                  null,
+                                  item.id,
+                                  noShow(item)!.winner!,
+                                )}
+                                confirm={td('noShowConfirm', { name: noShow(item)!.winnerName })}
+                              >
+                                {td('noShowWalkover', { name: noShow(item)!.winnerName })}
+                              </QuickButton>
+                            )}
+                          </div>
+                        )}
+                        <div className="space-y-3">
+                          <PresenceSummary
+                            present={item.checkIn.flat().filter((p) => p.checkedIn).length}
+                            total={item.checkIn.flat().length}
+                            labels={{
+                              all: td('allPresent'),
+                              some: td('presentOf', {
+                                present: item.checkIn.flat().filter((p) => p.checkedIn).length,
+                                total: item.checkIn.flat().length,
+                              }),
+                            }}
+                          />
+                          {locked && (
+                            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+                              <Lock className="size-3.5" aria-hidden="true" />
+                              {td('lockedHint')}
+                            </p>
+                          )}
+                          <ScoreForm
+                            id={`scores-${item.id}`}
+                            save={quickResultAction.bind(null, item.id)}
+                          >
+                            <input type="hidden" name="version" value={item.version} />
+                            {/* One row per side: the player cards, then that side's game scores. */}
+                            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <span className="flex-1" />
+                              {games.map((g) => (
+                                <span key={g} className="w-12 text-center whitespace-nowrap">
+                                  {td('game', { number: g })}
+                                </span>
+                              ))}
+                            </div>
+                            {(['A', 'B'] as const).map((side, s) => (
+                              <div key={side} className="flex items-center gap-2">
+                                <div className="flex min-w-0 flex-1 items-center gap-2">
+                                  {(item.checkIn[s] ?? []).map((p, i) => {
+                                    const busy = item.busy?.players.find((b) => b.id === p.id);
+                                    return (
+                                      <Fragment key={p.id}>
+                                        {i > 0 && <span className="text-muted-foreground">/</span>}
+                                        <div className="min-w-0 flex-1">
+                                          <CheckInToggle
+                                            name={p.name}
+                                            checkedIn={p.checkedIn}
+                                            locked={item.checkInClosed}
+                                            busy={
+                                              busy
+                                                ? busy.court
+                                                  ? td('playerOnCourt', { court: busy.court })
+                                                  : td('playerPlaying')
+                                                : null
+                                            }
+                                            toggle={quickCheckInAction.bind(
+                                              null,
+                                              p.id,
+                                              !p.checkedIn,
+                                              item.id,
+                                            )}
+                                            labels={{
+                                              checkedIn: td('checkedIn'),
+                                              tapToCheckIn: td('tapToCheckIn'),
+                                            }}
+                                          />
+                                        </div>
+                                      </Fragment>
+                                    );
+                                  })}
+                                </div>
+                                {games.map((g) => {
+                                  const set = item.sets[g - 1];
+                                  return (
+                                    <input
+                                      key={g}
+                                      name={`g${g}${side.toLowerCase()}`}
+                                      inputMode="numeric"
+                                      aria-label={`${side === 'A' ? item.a : item.b} · ${td(
+                                        side === 'A' ? 'scoreA' : 'scoreB',
+                                        { number: g },
+                                      )}`}
+                                      defaultValue={side === 'A' ? set?.scoreA : set?.scoreB}
+                                      disabled={locked}
+                                      className={cn(scoreInput, 'w-12 shrink-0')}
+                                    />
+                                  );
+                                })}
+                              </div>
+                            ))}
+                          </ScoreForm>
+                          {item.busy?.courtMatch && item.court && (
+                            <p className="text-xs font-medium text-amber-700">
+                              {td('courtInUse', {
+                                court: item.court.number,
+                                match: item.busy.courtMatch,
+                              })}
+                            </p>
+                          )}
+                          {/* Court (D128) on the left, Save on the right; Save wraps on narrow phones. It submits the score grid above. */}
+                          <div className="flex flex-wrap items-end justify-between gap-2 [&>*:last-child]:ml-auto">
+                            {item.status === 'SCHEDULED' ? (
+                              <QuickPlaceAction
+                                courts={courts.map((c) => ({
+                                  id: c.id,
+                                  label: td('courtNumber', { number: c.number }),
+                                }))}
+                                defaultCourtId={item.court?.id}
+                                action={quickPlaceAndStartAction.bind(null, item.id)}
+                                label={td('onCourt')}
+                                labels={{ court: td('courtLabel') }}
+                              />
+                            ) : item.status === 'IN_PROGRESS' && item.sets.length === 0 ? (
+                              // On court by mistake: back to waiting while no score is in (D99).
+                              <QuickButton
+                                size="sm"
+                                variant="ghost"
+                                action={quickUnstartMatchAction.bind(null, item.id)}
+                              >
+                                {td('backToWaiting')}
+                              </QuickButton>
+                            ) : done && owner ? (
+                              // Only the owner locks or unlocks a played result (see match-lock).
+                              item.locked ? (
+                                <QuickButton
+                                  size="sm"
+                                  variant="outline"
+                                  action={quickUnlockMatchAction.bind(null, item.id)}
+                                  confirm={td('unlockConfirm')}
+                                >
+                                  {td('unlockResult')}
+                                </QuickButton>
+                              ) : (
+                                <QuickButton
+                                  size="sm"
+                                  variant="outline"
+                                  action={quickLockMatchAction.bind(null, item.id)}
+                                >
+                                  {td('lockResult')}
+                                </QuickButton>
+                              )
+                            ) : (
+                              <span />
+                            )}
+                            {!locked && (
+                              <Button type="submit" size="sm" form={`scores-${item.id}`}>
+                                {done ? td('correct') : td('save')}
+                              </Button>
+                            )}
+                          </div>
+                          {item.swap && (
+                            <SwapTeamsForm
+                              mine={item.swap.mine}
+                              theirs={item.swap.theirs}
+                              action={quickSwapTeamsAction.bind(null, item.id, item.swap.otherId)}
+                              labels={{
+                                title: td('swapTeamsTitle'),
+                                mine: td('swapMine'),
+                                with: td('swapWith', { number: item.swap.otherNumber }),
+                                button: td('swapButton'),
+                              }}
+                            />
+                          )}
+                        </div>
+
+                        {!done && (
+                          <WalkoverOrRetirement
+                            names={{ A: item.a, B: item.b }}
+                            scoreFormId={`scores-${item.id}`}
+                            walkover={walkoverAction.bind(null, locale, id, item.id, view)}
+                            retire={retireAction.bind(null, locale, id, item.id, view)}
+                          />
                         )}
                       </div>
                     )}
-                    <PresenceSummary
-                      present={item.checkIn.flat().filter((p) => p.checkedIn).length}
-                      total={item.checkIn.flat().length}
-                      labels={{
-                        all: td('allPresent'),
-                        some: td('presentOf', {
-                          present: item.checkIn.flat().filter((p) => p.checkedIn).length,
-                          total: item.checkIn.flat().length,
-                        }),
-                      }}
-                    />
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {item.checkIn.map((side, s) => (
-                        <div key={s} className="space-y-1">
-                          {side.map((p) => (
-                            <CheckInToggle
-                              key={p.id}
-                              name={p.name}
-                              checkedIn={p.checkedIn}
-                              toggle={quickCheckInAction.bind(null, p.id, !p.checkedIn)}
-                              labels={{ present: td('present'), checkIn: td('checkIn') }}
-                            />
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-
-                    {item.status === 'SCHEDULED' && (
-                      <QuickButton
-                        size="sm"
-                        variant="outline"
-                        action={quickStartMatchAction.bind(null, item.id)}
-                      >
-                        {td('onCourt')}
-                      </QuickButton>
-                    )}
-                    {item.status === 'IN_PROGRESS' && item.sets.length === 0 && (
-                      // On court by mistake: back to waiting while no score is in (D99).
-                      <QuickButton
-                        size="sm"
-                        variant="ghost"
-                        action={quickUnstartMatchAction.bind(null, item.id)}
-                      >
-                        {td('backToWaiting')}
-                      </QuickButton>
-                    )}
-
-                    <form
-                      action={resultAction.bind(null, locale, id, item.id, view)}
-                      className="space-y-2"
-                    >
-                      <input type="hidden" name="version" value={item.version} />
-                      <div className="flex flex-wrap items-end gap-3">
-                        {games.map((g) => {
-                          const typed = refill && enteredId === item.id ? refill[g - 1] : undefined;
-                          const set = typed
-                            ? { scoreA: typed[0], scoreB: typed[1] }
-                            : item.sets[g - 1];
-                          return (
-                            <fieldset key={g} className="space-y-1">
-                              <legend className="text-xs text-muted-foreground">
-                                {td('game', { number: g })}
-                              </legend>
-                              <div className="flex items-center gap-1">
-                                <input
-                                  name={`g${g}a`}
-                                  inputMode="numeric"
-                                  aria-label={td('scoreA', { number: g })}
-                                  defaultValue={set?.scoreA}
-                                  className={scoreInput}
-                                />
-                                <span aria-hidden="true">–</span>
-                                <input
-                                  name={`g${g}b`}
-                                  inputMode="numeric"
-                                  aria-label={td('scoreB', { number: g })}
-                                  defaultValue={set?.scoreB}
-                                  className={scoreInput}
-                                />
-                              </div>
-                            </fieldset>
-                          );
-                        })}
-                        <Button type="submit" size="sm">
-                          {done ? td('correct') : td('save')}
-                        </Button>
-                      </div>
-                    </form>
-
-                    {!done && (
-                      <details className="text-xs">
-                        <summary className="cursor-pointer font-medium text-primary">
-                          {td('other')}
-                        </summary>
-                        <div className="mt-2 space-y-2">
-                          <form
-                            action={walkoverAction.bind(null, locale, id, item.id, view)}
-                            className="flex flex-wrap items-center gap-2"
-                          >
-                            <span>{td('walkoverWinner')}</span>
-                            <Button
-                              type="submit"
-                              name="winner"
-                              value="A"
-                              size="sm"
-                              variant="outline"
-                            >
-                              {item.a}
-                            </Button>
-                            <Button
-                              type="submit"
-                              name="winner"
-                              value="B"
-                              size="sm"
-                              variant="outline"
-                            >
-                              {item.b}
-                            </Button>
-                          </form>
-                          <form
-                            action={retireAction.bind(null, locale, id, item.id, view)}
-                            className="space-y-2"
-                          >
-                            <p>{td('retiredHelp')}</p>
-                            <div className="flex flex-wrap items-end gap-3">
-                              {games.map((g) => (
-                                <div key={g} className="flex items-center gap-1">
-                                  <input
-                                    name={`g${g}a`}
-                                    inputMode="numeric"
-                                    aria-label={td('scoreA', { number: g })}
-                                    className={scoreInput}
-                                  />
-                                  <span aria-hidden="true">–</span>
-                                  <input
-                                    name={`g${g}b`}
-                                    inputMode="numeric"
-                                    aria-label={td('scoreB', { number: g })}
-                                    className={scoreInput}
-                                  />
-                                </div>
-                              ))}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span>{td('retiredWinner')}</span>
-                              <Button
-                                type="submit"
-                                name="winner"
-                                value="A"
-                                size="sm"
-                                variant="outline"
-                              >
-                                {item.a}
-                              </Button>
-                              <Button
-                                type="submit"
-                                name="winner"
-                                value="B"
-                                size="sm"
-                                variant="outline"
-                              >
-                                {item.b}
-                              </Button>
-                            </div>
-                          </form>
-                        </div>
-                      </details>
-                    )}
-                  </div>
-                )}
-              </MatchLine>
-            );
-          })}
+                  </MatchLine>
+                );
+              })}
+            </div>
+          )}
+          {desk.waiting.length > 0 && (
+            <details className="rounded-lg border bg-card p-3 text-sm">
+              <summary className="cursor-pointer font-medium text-muted-foreground">
+                {td('waitingForPlayers', { count: desk.waiting.length })}
+              </summary>
+              <div className="mt-3 grid gap-2 lg:grid-cols-2">
+                {desk.waiting.map((item) => (
+                  <MatchLine key={item.id} item={item} locale={locale} />
+                ))}
+              </div>
+            </details>
+          )}
         </div>
       )}
     </>
@@ -473,6 +537,11 @@ async function CheckInView({
             ? `${td('firstMatch', { time: formatTime(p.firstMatch, locale) })} · ${td('matches', { count: p.matches })}`
             : null,
           present: p.present,
+          busy: p.busy
+            ? p.busy.court
+              ? td('playerOnCourt', { court: p.busy.court })
+              : td('playerPlaying')
+            : null,
           unpaid: p.unpaidCents > 0 ? formatEuro(p.unpaidCents, locale) : null,
           deskPaid: p.deskPaid,
         }))}
