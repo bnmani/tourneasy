@@ -154,12 +154,12 @@ export async function deadlineReminders(now = new Date()) {
       status: 'OPEN',
       registrationClosesAt: { gt: now, lte: new Date(now.getTime() + 3 * DAY) },
     },
-    select: { id: true, name: true, slug: true, registrationClosesAt: true },
+    select: { id: true, name: true, slug: true, registrationClosesAt: true, onlinePayment: true },
   });
-  const online = await paymentsEnabled();
   let queued = 0;
   for (const t of tournaments) {
     const logo = await emailLogo(t.id, t.name);
+    const online = await paymentsEnabled(t);
     const eventSelect = {
       discipline: true,
       name: true,

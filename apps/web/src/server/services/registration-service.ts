@@ -29,6 +29,7 @@ import { appUrl } from '../lib/urls';
 import { enforce, LIMITS } from '../lib/rate-limit';
 import { effectiveMaxParticipants } from './pricing-service';
 import { parseInput } from '../lib/validation';
+import { getGateway } from '../payments/gateway';
 import { amountsDue, HOLD_MINUTES, paymentsEnabled, PROMOTION_HOURS } from '../payments/pricing';
 import { refundsForCancelledRegistration } from './refund-service';
 import { assertCan, assertCanManageTournament } from './permissions';
@@ -160,6 +161,7 @@ async function loadTournament(slug: string) {
       packageKey: true,
       bundlePricesCents: true,
       partnerPaymentMode: true,
+      onlinePayment: true,
       events: { where: { deletedAt: null }, select: eventSelect },
     },
   });
@@ -240,7 +242,7 @@ export async function getEntryOptions(actor: Actor, slug: string, now = new Date
       maxEventsPerPlayer: t.maxEventsPerPlayer,
       bundlePricesCents: t.bundlePricesCents,
       partnerPaysAll: t.partnerPaymentMode === 'INITIATOR_PAYS_ALL',
-      payOnline: await paymentsEnabled(),
+      payOnline: await paymentsEnabled(t),
     },
     player: {
       name: fullName(player),
@@ -408,7 +410,7 @@ export async function enterTournament(
     eventId: string;
   }[] = [];
 
-  const online = await paymentsEnabled();
+  const online = await paymentsEnabled(t);
   const holdUntil = new Date(now.getTime() + HOLD_MINUTES * 60_000);
   let created: {
     id: string;
@@ -631,6 +633,7 @@ const registrationSelect = {
           withdrawalDeadline: true,
           isPublished: true,
           schedulePublishedAt: true,
+          onlinePayment: true,
         },
       },
       // Whether this category's draw is out (for the dashboard's schedule line).
@@ -690,7 +693,7 @@ export async function listMyRegistrations(actor: Actor, now = new Date()) {
   for (const tournamentId of new Set(rows.map((r) => r.event.tournament.id))) {
     for (const [id, cents] of await amountsDue(player.id, tournamentId)) due.set(id, cents);
   }
-  const online = await paymentsEnabled();
+  const siteOnline = (await getGateway()) !== null;
   return rows.map((r) => {
     const me = r.participants.find((p) => p.player.id === player.id)!;
     const amountDue = due.get(me.id) ?? null;
@@ -716,7 +719,11 @@ export async function listMyRegistrations(actor: Actor, now = new Date()) {
       paymentStatus: me.paymentStatus,
       amountDueCents: amountDue,
       holdExpiresAt: r.status === 'PENDING' ? r.holdExpiresAt : null,
-      canPay: online && amountDue !== null && (r.status === 'PENDING' || r.status === 'CONFIRMED'),
+      canPay:
+        siteOnline &&
+        t.onlinePayment &&
+        amountDue !== null &&
+        (r.status === 'PENDING' || r.status === 'CONFIRMED'),
       partner: partner
         ? { name: fullName(partner.player), memberNumber: partner.player.memberNumber }
         : null,
@@ -1098,10 +1105,10 @@ async function promoteFromWaitlist(tx: Prisma.TransactionClient, eventId: string
   await tx.$queryRaw`SELECT id FROM "TournamentEvent" WHERE id = ${eventId}::uuid FOR UPDATE`;
   const event = await tx.tournamentEvent.findUniqueOrThrow({
     where: { id: eventId },
-    select: { maxEntries: true, feeCents: true },
+    select: { maxEntries: true, feeCents: true, tournament: { select: { onlinePayment: true } } },
   });
   // Paid online: the promoted pair gets 48 hours to pay before the place moves on.
-  const mustPay = event.feeCents > 0 && (await paymentsEnabled());
+  const mustPay = event.feeCents > 0 && (await paymentsEnabled(event.tournament));
   const taken = await tx.registration.count({ where: { eventId, status: { in: ACTIVE } } });
   const room = event.maxEntries === null ? Number.MAX_SAFE_INTEGER : event.maxEntries - taken;
   const waiting = await tx.registration.findMany({

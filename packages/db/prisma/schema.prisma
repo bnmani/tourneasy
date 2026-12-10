@@ -747,6 +747,8 @@ model Tournament {
   refundPercent        Int                @default(100)
   /// Multi-category discount (D52): total in cents for 1, 2, 3 … categories; empty = per-category fees.
   bundlePricesCents    Int[]              @default([])
+  /// Off: entry fees aren't collected online; entries are confirmed and the organiser collects them.
+  onlinePayment        Boolean            @default(true)
   vatRateBasisPoints   Int                @default(0) // 2100 = 21%. Sports entries are often VAT-exempt; configurable.
   isPublished          Boolean            @default(false)
   createdById          String?            @db.Uuid
