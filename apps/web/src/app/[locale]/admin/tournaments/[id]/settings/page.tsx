@@ -5,6 +5,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { OrganiserForm } from '@/components/admin/organiser-form';
+import { QuickButton, QuickForm } from '@/components/desk/quick-buttons';
 import { TournamentForm } from '@/components/admin/tournament-form';
 import { Badge, PageHeader, StatusNotice } from '@/components/admin/ui';
 import { Button } from '@/components/ui/button';
@@ -45,7 +46,6 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
   if (!tournament) notFound();
   const query = await searchParams;
   const status = firstParam(query.status);
-  const atSponsors = firstParam(query.at) === 'sponsors';
   const t = await getTranslations('Admin');
   const isAdmin = actor.roles.includes('ADMIN');
   const logo = await tournamentLogo(tournament.id);
@@ -58,7 +58,7 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
         title={t('tournaments.settingsTitle', { tournament: tournament.name })}
         intro={t('tournaments.settingsIntro')}
       />
-      <StatusNotice status={atSponsors ? undefined : status} />
+      <StatusNotice status={status} />
 
       <section
         id="logo"
@@ -125,7 +125,6 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
             {t('tournaments.sponsorsIntro', { max: MAX_SPONSORS })}
           </p>
         </div>
-        <StatusNotice status={atSponsors ? status : undefined} />
         {sponsors.length > 0 && (
           <ul className="divide-y border-y">
             {sponsors.map((s, i) => (
@@ -141,42 +140,36 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
                   {s.url && <p className="truncate text-xs text-muted-foreground">{s.url}</p>}
                 </div>
                 {(['up', 'down'] as const).map((direction) => (
-                  <form
+                  <QuickButton
                     key={direction}
-                    action={moveSponsorAction.bind(null, locale, tournament.id, s.id, direction)}
-                  >
-                    <Button
-                      type="submit"
-                      size="sm"
-                      variant="ghost"
-                      disabled={direction === 'up' ? i === 0 : i === sponsors.length - 1}
-                      aria-label={t(
-                        direction === 'up' ? 'tournaments.sponsorUp' : 'tournaments.sponsorDown',
-                        { name: s.name },
-                      )}
-                    >
-                      {direction === 'up' ? '↑' : '↓'}
-                    </Button>
-                  </form>
-                ))}
-                <form action={removeSponsorAction.bind(null, locale, tournament.id, s.id)}>
-                  <Button
-                    type="submit"
                     size="sm"
                     variant="ghost"
-                    className="text-destructive"
-                    aria-label={t('tournaments.sponsorRemove', { name: s.name })}
+                    disabled={direction === 'up' ? i === 0 : i === sponsors.length - 1}
+                    action={moveSponsorAction.bind(null, tournament.id, s.id, direction)}
+                    aria-label={t(
+                      direction === 'up' ? 'tournaments.sponsorUp' : 'tournaments.sponsorDown',
+                      { name: s.name },
+                    )}
                   >
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </Button>
-                </form>
+                    {direction === 'up' ? '↑' : '↓'}
+                  </QuickButton>
+                ))}
+                <QuickButton
+                  size="sm"
+                  variant="ghost"
+                  className="text-destructive"
+                  action={removeSponsorAction.bind(null, tournament.id, s.id)}
+                  aria-label={t('tournaments.sponsorRemove', { name: s.name })}
+                >
+                  <Trash2 aria-hidden="true" className="size-4" />
+                </QuickButton>
               </li>
             ))}
           </ul>
         )}
         {sponsors.length < MAX_SPONSORS && (
-          <form
-            action={addSponsorAction.bind(null, locale, tournament.id)}
+          <QuickForm
+            action={addSponsorAction.bind(null, tournament.id)}
             className="flex flex-wrap items-end gap-3"
           >
             <label className="text-sm">
@@ -209,7 +202,7 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
               />
             </label>
             <Button type="submit">{t('tournaments.sponsorAdd')}</Button>
-          </form>
+          </QuickForm>
         )}
       </section>
 

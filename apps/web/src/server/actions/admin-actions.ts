@@ -7,6 +7,7 @@
 import type { AppLocale } from '@tourneasy/shared/i18n';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import type { QuickResult } from './match-actions';
 import type { FormState } from '@/components/forms/form-state';
 import { currentRequestMeta, getActor } from '../auth/web';
 import { AppError, isAppError } from '../lib/errors';
@@ -444,56 +445,48 @@ export async function removeTournamentLogoAction(locale: AppLocale, tournamentId
 
 /** Tournament sponsors (D146); like the logo, the outcome shows via ?status= on the page. */
 /** Sponsor changes come back to the sponsors section, not the top of the settings page. */
-const sponsorsSection = (locale: AppLocale, tournamentId: string) =>
-  `/${locale}/admin/tournaments/${tournamentId}/settings?at=sponsors#sponsors`;
+/** Sponsor changes save in place: no redirect, so the page doesn't reload or jump. */
+async function inPlace(
+  work: (actor: Actor, meta: RequestMeta) => Promise<unknown>,
+): Promise<QuickResult> {
+  try {
+    await work(await actorOrThrow(), await currentRequestMeta());
+  } catch (error) {
+    if (!(error instanceof AppError)) console.error('[admin action] failed', error);
+    return { ok: false, error: error instanceof AppError ? error.code : 'unexpected' };
+  }
+  revalidatePath('/', 'layout');
+  return { ok: true };
+}
 
-export async function addSponsorAction(
-  locale: AppLocale,
-  tournamentId: string,
-  formData: FormData,
-) {
-  await act(
-    sponsorsSection(locale, tournamentId),
-    async (actor, meta) => {
-      const file = formData.get('logo');
-      if (!(file instanceof File) || file.size === 0) throw new AppError('logoInvalid');
-      if (file.size > LOGO_MAX_BYTES) throw new AppError('logoTooLarge');
-      await addSponsor(
-        actor,
-        tournamentId,
-        {
-          name: formData.get('name'),
-          url: formData.get('url'),
-          bytes: new Uint8Array(await file.arrayBuffer()),
-        },
-        meta,
-      );
-    },
-    'sponsorAdded',
-  );
+export async function addSponsorAction(tournamentId: string, formData: FormData) {
+  return inPlace(async (actor, meta) => {
+    const file = formData.get('logo');
+    if (!(file instanceof File) || file.size === 0) throw new AppError('logoInvalid');
+    if (file.size > LOGO_MAX_BYTES) throw new AppError('logoTooLarge');
+    await addSponsor(
+      actor,
+      tournamentId,
+      {
+        name: formData.get('name'),
+        url: formData.get('url'),
+        bytes: new Uint8Array(await file.arrayBuffer()),
+      },
+      meta,
+    );
+  });
 }
 
 export async function moveSponsorAction(
-  locale: AppLocale,
   tournamentId: string,
   sponsorId: string,
   direction: 'up' | 'down',
 ) {
-  await act(sponsorsSection(locale, tournamentId), (actor, meta) =>
-    moveSponsor(actor, tournamentId, sponsorId, direction, meta),
-  );
+  return inPlace((actor, meta) => moveSponsor(actor, tournamentId, sponsorId, direction, meta));
 }
 
-export async function removeSponsorAction(
-  locale: AppLocale,
-  tournamentId: string,
-  sponsorId: string,
-) {
-  await act(
-    sponsorsSection(locale, tournamentId),
-    (actor, meta) => removeSponsor(actor, tournamentId, sponsorId, meta),
-    'sponsorRemoved',
-  );
+export async function removeSponsorAction(tournamentId: string, sponsorId: string) {
+  return inPlace((actor, meta) => removeSponsor(actor, tournamentId, sponsorId, meta));
 }
 
 /** Admin: remove the selected players (D72); outcome as ?status=removed&count=… */

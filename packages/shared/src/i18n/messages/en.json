@@ -1075,8 +1075,6 @@
       "umpireRevoked": "The umpire has been revoked.",
       "logoSaved": "Logo saved.",
       "logoRemoved": "Logo removed.",
-      "sponsorAdded": "Sponsor added.",
-      "sponsorRemoved": "Sponsor removed.",
       "invited": "{sent, plural, =0 {No invitations sent} one {# invitation sent} other {# invitations sent}}{skipped, plural, =0 {.} other {; # skipped (already an account, no email address, or invited in the last 10 minutes).}}",
       "packageRequested": "Request received. You'll get an invoice; the package applies once it is paid.",
       "packagePaid": "Payment received. The package now applies.",
