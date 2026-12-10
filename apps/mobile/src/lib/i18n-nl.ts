@@ -615,6 +615,8 @@ export const nl: Record<string, string> = {
   'Please check: {fields}': 'Controleer: {fields}',
   'Get directions': 'Routebeschrijving',
   'Clear text': 'Tekst wissen',
+  'Show password': 'Wachtwoord tonen',
+  'Hide password': 'Wachtwoord verbergen',
 
   // Food ordering (Profile › Food and the order screen)
   Food: 'Eten',
