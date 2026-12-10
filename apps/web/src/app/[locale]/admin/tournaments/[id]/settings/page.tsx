@@ -43,7 +43,9 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
     throw e;
   });
   if (!tournament) notFound();
-  const status = firstParam((await searchParams).status);
+  const query = await searchParams;
+  const status = firstParam(query.status);
+  const atSponsors = firstParam(query.at) === 'sponsors';
   const t = await getTranslations('Admin');
   const isAdmin = actor.roles.includes('ADMIN');
   const logo = await tournamentLogo(tournament.id);
@@ -56,7 +58,7 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
         title={t('tournaments.settingsTitle', { tournament: tournament.name })}
         intro={t('tournaments.settingsIntro')}
       />
-      <StatusNotice status={status} />
+      <StatusNotice status={atSponsors ? undefined : status} />
 
       <section
         id="logo"
@@ -113,7 +115,7 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
       <section
         id="sponsors"
         aria-labelledby="sponsors-title"
-        className="space-y-4 rounded-lg border bg-card p-4 sm:p-6"
+        className="scroll-mt-24 space-y-4 rounded-lg border bg-card p-4 sm:p-6"
       >
         <div>
           <h2 id="sponsors-title" className="text-lg font-semibold">
@@ -123,6 +125,7 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
             {t('tournaments.sponsorsIntro', { max: MAX_SPONSORS })}
           </p>
         </div>
+        <StatusNotice status={atSponsors ? status : undefined} />
         {sponsors.length > 0 && (
           <ul className="divide-y border-y">
             {sponsors.map((s, i) => (

@@ -89,7 +89,8 @@ async function act(
     if (!(error instanceof AppError)) console.error('[admin action] failed', error);
   }
   revalidatePath('/', 'layout');
-  redirect(`${target}${target.includes('?') ? '&' : '?'}status=${status}`);
+  const [path = target, hash] = target.split('#');
+  redirect(`${path}${path.includes('?') ? '&' : '?'}status=${status}${hash ? `#${hash}` : ''}`);
 }
 
 // ── Venues ─────────────────────────────────────────────────────────────────────────
@@ -442,13 +443,17 @@ export async function removeTournamentLogoAction(locale: AppLocale, tournamentId
 }
 
 /** Tournament sponsors (D146); like the logo, the outcome shows via ?status= on the page. */
+/** Sponsor changes come back to the sponsors section, not the top of the settings page. */
+const sponsorsSection = (locale: AppLocale, tournamentId: string) =>
+  `/${locale}/admin/tournaments/${tournamentId}/settings?at=sponsors#sponsors`;
+
 export async function addSponsorAction(
   locale: AppLocale,
   tournamentId: string,
   formData: FormData,
 ) {
   await act(
-    `/${locale}/admin/tournaments/${tournamentId}/settings`,
+    sponsorsSection(locale, tournamentId),
     async (actor, meta) => {
       const file = formData.get('logo');
       if (!(file instanceof File) || file.size === 0) throw new AppError('logoInvalid');
@@ -474,7 +479,7 @@ export async function moveSponsorAction(
   sponsorId: string,
   direction: 'up' | 'down',
 ) {
-  await act(`/${locale}/admin/tournaments/${tournamentId}/settings`, (actor, meta) =>
+  await act(sponsorsSection(locale, tournamentId), (actor, meta) =>
     moveSponsor(actor, tournamentId, sponsorId, direction, meta),
   );
 }
@@ -485,7 +490,7 @@ export async function removeSponsorAction(
   sponsorId: string,
 ) {
   await act(
-    `/${locale}/admin/tournaments/${tournamentId}/settings`,
+    sponsorsSection(locale, tournamentId),
     (actor, meta) => removeSponsor(actor, tournamentId, sponsorId, meta),
     'sponsorRemoved',
   );
