@@ -108,6 +108,37 @@ describe('court picker', () => {
   });
 });
 
+describe('player names', () => {
+  const court = {
+    id: 'c9',
+    number: 9,
+    name: null,
+    status: 'FREE',
+    holderName: null,
+    match: {
+      id: M,
+      status: 'IN_PROGRESS',
+      round: 1,
+      matchNumber: 7,
+      sideA: 'Sara Dekker / Emma Mulder',
+      sideB: 'Sophie Bos',
+    },
+  };
+
+  it('are on the court list and carry on to the serve choice', async () => {
+    get.mockResolvedValue({ courts: [court] });
+    const list = renderScreen(<CourtsScreen />);
+    expect(await screen.findByText('Sara Dekker / Emma Mulder')).toBeTruthy();
+    expect(screen.getByText('Sophie Bos')).toBeTruthy();
+    list.unmount();
+
+    mockParams = { matchId: M };
+    renderScreen(<ServeScreen />);
+    expect(screen.getByText('Sara Dekker / Emma Mulder')).toBeTruthy();
+    expect(screen.getByText('Sophie Bos')).toBeTruthy();
+  });
+});
+
 describe('serve choice', () => {
   it('is sent before scoring starts', async () => {
     mockParams = { matchId: M, courtNumber: '2', matchNumber: '12' };

@@ -141,6 +141,19 @@ export default function CourtsScreen() {
                     <UText muted size={12}>
                       {t('Round {round}', { round: court.match.round })}
                     </UText>
+                    {court.match.sideA || court.match.sideB ? (
+                      <View style={styles.players}>
+                        <UText size={13}>
+                          {court.match.sideA ?? t('Side {side}', { side: 'A' })}
+                        </UText>
+                        <UText muted size={11}>
+                          {t('vs')}
+                        </UText>
+                        <UText size={13}>
+                          {court.match.sideB ?? t('Side {side}', { side: 'B' })}
+                        </UText>
+                      </View>
+                    ) : null}
                   </>
                 ) : (
                   <UText bold>{t('Waiting for the desk')}</UText>
@@ -188,5 +201,6 @@ export default function CourtsScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   text: { flex: 1, minWidth: 0, gap: 2 },
+  players: { marginTop: 4 },
   footer: { marginTop: 'auto' },
 });
