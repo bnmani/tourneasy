@@ -207,7 +207,20 @@ function toProfile(account: AccountResponse): Profile {
 }
 
 /** Trades the stored refresh token for new tokens and loads the account. Null when the login is gone. */
-async function renewSession(): Promise<AccountResponse | null> {
+let renewal: Promise<AccountResponse | null> | null = null;
+
+/**
+ * Renews the login, one renewal at a time. A refresh token works only once, and the website
+ * ends the whole login when it sees one twice, so requests that need renewing together share it.
+ */
+function renewSession(): Promise<AccountResponse | null> {
+  renewal ??= renewFromStore().finally(() => {
+    renewal = null;
+  });
+  return renewal;
+}
+
+async function renewFromStore(): Promise<AccountResponse | null> {
   const refreshToken = await SecureStore.getItemAsync(REFRESH_KEY);
   if (!refreshToken) return null;
   try {
