@@ -4,11 +4,12 @@ import { HelpGuideView } from '@/components/help/help-guide';
 import { helpGuide } from '@/content/help';
 import { Link } from '@/i18n/navigation';
 import { pageLocale, type LocaleParams } from '@/lib/page';
+import { pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata({ params }: LocaleParams): Promise<Metadata> {
   const locale = await pageLocale(params);
   const guide = helpGuide(locale, 'players');
-  return { title: guide.title, description: guide.summary };
+  return pageMetadata({ locale, path: '/help', title: guide.title, description: guide.summary });
 }
 
 /** Public help (D92): the player guide. Staff guides are in the portal under Help. */

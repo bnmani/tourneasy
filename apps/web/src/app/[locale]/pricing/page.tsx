@@ -8,6 +8,7 @@ import { PageHero } from '@/components/public/ui';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { firstParam, pageLocale, type SearchParams } from '@/lib/page';
+import { pageMetadata } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { getActor } from '@/server/auth/web';
 import { publicPricing, VAT_PERCENT } from '@/server/services/pricing-service';
@@ -17,7 +18,12 @@ type Props = { params: Promise<{ locale: string }>; searchParams: SearchParams }
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const locale = await pageLocale(params);
   const t = await getTranslations({ locale, namespace: 'Pricing' });
-  return { title: t('title') };
+  return pageMetadata({
+    locale,
+    path: '/pricing',
+    title: t('metaTitle'),
+    description: t('metaDescription'),
+  });
 }
 
 /** Packages for organisers (D87). Only there while the owner has switched pricing on. */

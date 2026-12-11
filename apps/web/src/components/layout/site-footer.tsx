@@ -20,6 +20,11 @@ export async function SiteFooter() {
           <Logo />
         </div>
         <ul className="flex flex-wrap gap-4">
+          <li>
+            <Link href="/organisers" className="underline-offset-4 hover:underline">
+              {t('organisers')}
+            </Link>
+          </li>
           {pricing && (
             <li>
               <Link href="/pricing" className="underline-offset-4 hover:underline">
