@@ -496,6 +496,23 @@ export const nl: Record<string, string> = {
   'Side {side}': 'Kant {side}',
   'Set-up': 'Opzet',
   'Who serves first?': 'Wie serveert eerst?',
+  'Walkover or retirement': 'Walkover of opgave',
+  'Who wins?': 'Wie wint?',
+  'Points have been played, so this is a retirement. The score so far is kept. Tap the side that wins.':
+    'Er zijn punten gespeeld, dus dit is een opgave. De stand tot nu toe blijft staan. Tik op de kant die wint.',
+  'No points have been played, so this is a walkover. Tap the side that wins.':
+    'Er zijn geen punten gespeeld, dus dit is een walkover. Tik op de kant die wint.',
+  'Side {side} wins': 'Kant {side} wint',
+  '{name} wins': '{name} wint',
+  'Send to the desk': 'Naar de tafel sturen',
+  'Waiting to sync. You can send this when every point has synced.':
+    'Wacht op synchronisatie. Je kunt dit versturen als alle punten zijn gesynchroniseerd.',
+  'The desk did not accept this. Check the match with the desk.':
+    'De tafel heeft dit niet geaccepteerd. Controleer de wedstrijd bij de tafel.',
+  'Could not send this to the desk. Try again.':
+    'Versturen naar de tafel is niet gelukt. Probeer het opnieuw.',
+  'Walkover sent to the desk': 'Walkover naar de tafel gestuurd',
+  'Retirement sent to the desk': 'Opgave naar de tafel gestuurd',
   'Tap the side that serves first. You can change it until the first point is scored.':
     'Tik op de kant die eerst serveert. Je kunt dit wijzigen tot het eerste punt is gescoord.',
   'Start scoring': 'Begin met scoren',

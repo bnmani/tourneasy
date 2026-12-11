@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { UButton, UHeader, UScreen, UText, usePalette } from '@/components/umpire-ui';
@@ -30,6 +30,16 @@ export default function UmpireSignInScreen() {
   const [scanning, setScanning] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const handled = useRef(false);
+  const navigation = useNavigation();
+
+  // From the sign-in screen, one step back is out of umpire mode.
+  useFocusEffect(
+    useCallback(() => {
+      const app = navigation.getParent();
+      app?.setOptions({ gestureEnabled: true });
+      return () => app?.setOptions({ gestureEnabled: false });
+    }, [navigation]),
+  );
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.status === 429) setError(t('Too many tries. Wait a moment.'));

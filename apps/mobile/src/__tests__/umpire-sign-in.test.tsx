@@ -13,9 +13,16 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 );
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), apiPost: jest.fn() }));
 const mockRouter = { replace: jest.fn() };
+const mockSetParentOptions = jest.fn();
+const mockNavigation = { getParent: () => ({ setOptions: mockSetParentOptions }) };
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
+  },
+  useNavigation: () => mockNavigation,
+  useFocusEffect: (effect: () => void) => {
+    const { useEffect } = jest.requireActual('react');
+    useEffect(effect, [effect]);
   },
 }));
 jest.mock('expo-camera', () => ({
@@ -44,6 +51,13 @@ function renderSignIn() {
 }
 
 describe('umpire sign-in', () => {
+  it('can be swiped away to the app, but the screens after it cannot leave umpire mode', () => {
+    const view = renderSignIn();
+    expect(mockSetParentOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
+    view.unmount();
+    expect(mockSetParentOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
+  });
+
   it('lays the keypad out as four rows of three on any phone width', () => {
     renderSignIn();
     const rows = screen.getAllByTestId('keypad-row');

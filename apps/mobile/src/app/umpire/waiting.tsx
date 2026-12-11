@@ -24,6 +24,9 @@ export default function WaitingScreen() {
     matchNumber?: string;
     courtNumber?: string;
     games?: string;
+    /** Set for a walkover or retirement, with the side that wins. */
+    outcome?: 'WALKOVER' | 'RETIRED';
+    winner?: 'A' | 'B';
   }>();
   const sideName = useSideName(params.matchId ?? '');
   const games = parseGames(params.games);
@@ -33,7 +36,13 @@ export default function WaitingScreen() {
         <View style={[styles.check, { backgroundColor: p.accent }]}>
           <Text style={[styles.tick, { color: p.bg }]}>✓</Text>
         </View>
-        <Text style={[styles.title, { color: p.fg }]}>{t('Scores sent to the desk')}</Text>
+        <Text style={[styles.title, { color: p.fg }]}>
+          {params.outcome === 'WALKOVER'
+            ? t('Walkover sent to the desk')
+            : params.outcome === 'RETIRED'
+              ? t('Retirement sent to the desk')
+              : t('Scores sent to the desk')}
+        </Text>
       </View>
       <UCard>
         <UText muted size={13}>
@@ -49,6 +58,9 @@ export default function WaitingScreen() {
             <UText>{games.map((g) => g[row]).join(' · ')}</UText>
           </View>
         ))}
+        {params.winner ? (
+          <UText bold>{t('{name} wins', { name: sideName(params.winner) })}</UText>
+        ) : null}
         <UPill tone="outline" label={t('Waiting for desk')} />
       </UCard>
       <UText muted>
@@ -57,7 +69,10 @@ export default function WaitingScreen() {
         )}
       </UText>
       <View style={styles.bottom}>
-        <UButton title={t('Back to court list')} onPress={() => router.replace('/umpire/courts')} />
+        <UButton
+          title={t('Back to court list')}
+          onPress={() => router.dismissTo('/umpire/courts')}
+        />
       </View>
     </UScreen>
   );

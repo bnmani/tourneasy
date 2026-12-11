@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -47,24 +47,28 @@ export default function CourtsScreen() {
   const [reloads, setReloads] = useState(0);
   const load = useCallback(() => setReloads((n) => n + 1), []);
 
-  useEffect(() => {
-    if (!token) return;
-    let current = true;
-    fetchCourts(token)
-      .then((list) => {
-        if (!current) return;
-        setCourts(list);
-        setMessage(null);
-      })
-      .catch((e: unknown) => {
-        if (!current) return;
-        if (isUnauthorized(e)) toSignIn();
-        else setMessage(t('Could not load the courts. Check your connection.'));
-      });
-    return () => {
-      current = false;
-    };
-  }, [token, toSignIn, t, reloads]);
+  // On focus: the umpire comes back here from a match, and the courts have moved on.
+  useFocusEffect(
+    useCallback(() => {
+      if (!token) return;
+      let current = true;
+      fetchCourts(token)
+        .then((list) => {
+          if (!current) return;
+          setCourts(list);
+          setMessage(null);
+        })
+        .catch((e: unknown) => {
+          if (!current) return;
+          if (isUnauthorized(e)) toSignIn();
+          else setMessage(t('Could not load the courts. Check your connection.'));
+        });
+      return () => {
+        current = false;
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, toSignIn, t, reloads]),
+  );
 
   const open = async (court: CourtItem) => {
     if (!token || !court.match || busy) return;

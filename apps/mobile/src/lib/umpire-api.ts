@@ -71,6 +71,14 @@ export const finishMatch = (token: string, matchId: string) =>
     token,
   );
 
+/** Sends a walkover or retirement to the desk, naming the side that wins. */
+export const endMatchEarly = (token: string, matchId: string, winner: 'A' | 'B') =>
+  umpirePost<{ outcome: 'WALKOVER' | 'RETIRED'; winner: 'A' | 'B'; games: [number, number][] }>(
+    `${base}/matches/${matchId}/early-end`,
+    { winner },
+    token,
+  );
+
 export const requestTakeover = (token: string, courtId: string) =>
   umpirePost<TakeoverCreated>(`${base}/takeovers`, { courtId }, token);
 

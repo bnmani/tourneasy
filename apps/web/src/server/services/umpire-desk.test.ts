@@ -15,6 +15,8 @@ import {
   finishMatch,
   postEvents,
   startMatch,
+  endMatchEarly,
+  rejectEarlyEnd,
 } from './umpire-scoring-service';
 import { requestTakeover } from './umpire-court-service';
 import { timeoutTakeovers } from '../jobs/takeover-timeout';
@@ -517,5 +519,160 @@ describe('deleting matches that have umpire events', () => {
     const s = await setup(false);
     await deleteDraft(s.actor, s.event.id, meta);
     expect(await prisma.draw.count({ where: { eventId: s.event.id } })).toBe(0);
+  });
+});
+
+/** An umpire on court with a started match, after `points` points for side A. */
+async function onCourt(points: number) {
+  const s = await setup();
+  const anna = await umpire(s.tournament.id, 'Anna K.');
+  await prisma.courtSlot.create({
+    data: {
+      tournamentId: s.tournament.id,
+      courtId: s.court1.id,
+      matchId: s.match.id,
+      startsAt: new Date('2027-03-13T09:00:00Z'),
+      endsAt: new Date('2027-03-13T10:00:00Z'),
+    },
+  });
+  await claimCourt(anna.id, s.court1.id);
+  await prisma.match.update({ where: { id: s.match.id }, data: { status: 'IN_PROGRESS' } });
+  await startMatch(anna.id, s.match.id, 'A');
+  if (points) {
+    await postEvents(
+      anna.id,
+      s.match.id,
+      Array.from({ length: points }, (_, i) => ({
+        id: randomUUID(),
+        seq: i + 1,
+        kind: 'POINT' as const,
+        side: 'A' as const,
+      })),
+    );
+  }
+  return { ...s, anna };
+}
+
+const stored = (id: string) =>
+  prisma.match.findUniqueOrThrow({ where: { id }, include: { sets: true } });
+
+describe('walkover and retirement from the umpire', () => {
+  it('with no points it is a walkover that waits for the desk', async () => {
+    const s = await onCourt(0);
+    await expect(endMatchEarly(s.anna.id, s.match.id, 'B')).resolves.toEqual({
+      status: 'AWAITING_DESK',
+      outcome: 'WALKOVER',
+      winner: 'B',
+      games: [],
+    });
+    const waiting = await stored(s.match.id);
+    expect(waiting.status).toBe('AWAITING_DESK');
+    expect(waiting.winnerEntryId).toBeNull();
+    const review = await umpireDeskReview(s.actor, s.match.id);
+    expect(review.early).toEqual({ outcome: 'WALKOVER', winner: 'B' });
+    expect(review.umpire.name).toBe('Anna K.');
+    expect(review.changeLog.map((e) => e.kind)).toEqual(['sent']);
+  });
+
+  it('the desk confirms a walkover and the winner moves on', async () => {
+    const s = await onCourt(0);
+    await endMatchEarly(s.anna.id, s.match.id, 'B');
+    await confirmMatchResult(s.actor, s.match.id, meta, await ver(s));
+    const done = await stored(s.match.id);
+    expect(done.status).toBe('WALKOVER');
+    expect(done.winnerEntryId).toBe(done.entryBId);
+    expect(done.sets).toEqual([]);
+  });
+
+  it('with points played it is a retirement that keeps the score', async () => {
+    const s = await onCourt(2);
+    await expect(endMatchEarly(s.anna.id, s.match.id, 'B')).resolves.toMatchObject({
+      outcome: 'RETIRED',
+      games: [[2, 0]],
+    });
+    await confirmMatchResult(s.actor, s.match.id, meta, await ver(s));
+    const done = await stored(s.match.id);
+    expect(done.status).toBe('RETIRED');
+    expect(done.winnerEntryId).toBe(done.entryBId);
+    expect(done.sets.map((x) => [x.scoreA, x.scoreB])).toEqual([[2, 0]]);
+  });
+
+  it('sending it again changes nothing, but the other winner is refused', async () => {
+    const s = await onCourt(0);
+    await endMatchEarly(s.anna.id, s.match.id, 'B');
+    const version = await ver(s);
+    await expect(endMatchEarly(s.anna.id, s.match.id, 'B')).resolves.toMatchObject({
+      winner: 'B',
+    });
+    await expect(endMatchEarly(s.anna.id, s.match.id, 'A')).rejects.toMatchObject({
+      code: 'statusTransition',
+    });
+    expect(await ver(s)).toBe(version);
+  });
+
+  it('is refused once the score has decided the match', async () => {
+    const s = await onCourt(3);
+    await expect(endMatchEarly(s.anna.id, s.match.id, 'B')).rejects.toMatchObject({
+      code: 'statusTransition',
+    });
+    expect((await stored(s.match.id)).status).toBe('IN_PROGRESS');
+  });
+
+  it('is refused for an umpire who does not hold the court', async () => {
+    const s = await onCourt(0);
+    const other = await umpire(s.tournament.id, 'Ravi K.');
+    await expect(endMatchEarly(other.id, s.match.id, 'B')).rejects.toMatchObject({
+      code: 'courtHeld',
+    });
+  });
+
+  it('the desk can send it back, and a later normal result is not read as a walkover', async () => {
+    const s = await onCourt(0);
+    await endMatchEarly(s.anna.id, s.match.id, 'B');
+    await rejectEarlyEnd(s.actor, s.match.id, meta, await ver(s));
+    expect((await stored(s.match.id)).status).toBe('IN_PROGRESS');
+
+    await postEvents(
+      s.anna.id,
+      s.match.id,
+      [1, 2, 3].map((seq) => ({
+        id: randomUUID(),
+        seq,
+        kind: 'POINT' as const,
+        side: 'A' as const,
+      })),
+    );
+    await finishMatch(s.anna.id, s.match.id);
+    expect((await umpireDeskReview(s.actor, s.match.id)).early).toBeNull();
+    await confirmMatchResult(s.actor, s.match.id, meta, await ver(s));
+    expect((await stored(s.match.id)).status).toBe('COMPLETED');
+  });
+
+  it('cannot be sent back while another match is on the court', async () => {
+    const s = await onCourt(0);
+    await endMatchEarly(s.anna.id, s.match.id, 'B');
+    const next = await prisma.match.findFirstOrThrow({
+      where: { drawId: s.match.drawId, id: { not: s.match.id }, round: 1 },
+    });
+    await prisma.courtSlot.create({
+      data: {
+        tournamentId: s.tournament.id,
+        courtId: s.court1.id,
+        matchId: next.id,
+        startsAt: new Date('2027-03-13T10:00:00Z'),
+        endsAt: new Date('2027-03-13T11:00:00Z'),
+      },
+    });
+    await prisma.match.update({ where: { id: next.id }, data: { status: 'IN_PROGRESS' } });
+    await expect(rejectEarlyEnd(s.actor, s.match.id, meta, await ver(s))).rejects.toMatchObject({
+      code: 'courtInUse',
+    });
+  });
+
+  it('only a walkover or retirement can be sent back', async () => {
+    const s = await sentToDesk();
+    await expect(rejectEarlyEnd(s.actor, s.match.id, meta, await ver(s))).rejects.toMatchObject({
+      code: 'statusTransition',
+    });
   });
 });

@@ -278,6 +278,11 @@ export default function ScoringScreen() {
       ) : null}
       <UButton
         variant="text"
+        title={t('Walkover or retirement')}
+        onPress={() => router.push({ pathname: '/umpire/early-end', params: carry })}
+      />
+      <UButton
+        variant="text"
         title={t('Phone not working? Use paper')}
         onPress={() => router.push({ pathname: '/umpire/paper', params: carry })}
       />
