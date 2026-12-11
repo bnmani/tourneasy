@@ -428,6 +428,7 @@ const standingSelect = {
   stage: true,
   name: true,
   groupNumber: true,
+  event: { select: { bestOf: true, pointsToWin: true } },
   entries: { orderBy: { position: 'asc' }, select: { id: true, registrationId: true, seed: true } },
   matches: {
     select: {
@@ -443,7 +444,7 @@ const standingSelect = {
 type StandingDraw = Prisma.DrawGetPayload<{ select: typeof standingSelect }>;
 
 /** Standings of an all-play-all draw (group, round robin or hybrid) by draw entry. */
-export function drawStandings(draw: StandingDraw, bestOf = 3): Standing[] {
+export function drawStandings(draw: StandingDraw): Standing[] {
   const real = draw.entries.filter((e) => e.registrationId).map((e) => e.id);
   const results: ResultForStandings[] = draw.matches
     .filter((m) => m.winnerEntryId && m.entryAId && m.entryBId && m.status !== 'BYE')
@@ -454,7 +455,7 @@ export function drawStandings(draw: StandingDraw, bestOf = 3): Standing[] {
       games: m.sets.map((s) => [s.scoreA, s.scoreB] as Game),
       walkover: m.status === 'WALKOVER',
     }));
-  return standings(real, results, { bestOf, pointsToWin: 21 });
+  return standings(real, results, draw.event);
 }
 
 async function eventForStage(actor: Actor, eventId: string) {
@@ -576,7 +577,7 @@ export async function createKnockoutFromGroups(actor: Actor, eventId: string, me
   let seedCount: number;
   if (event.drawType === 'GROUPS_KNOCKOUT') {
     const per = event.advancePerGroup ?? 2;
-    const tables = draws.map((d) => ({ d, rows: drawStandings(d, event.bestOf) }));
+    const tables = draws.map((d) => ({ d, rows: drawStandings(d) }));
     // All group winners first (A1, B1, …), then all runners-up (A2, B2, …).
     qualifiers = [];
     for (let place = 0; place < per; place++) {
@@ -588,7 +589,7 @@ export async function createKnockoutFromGroups(actor: Actor, eventId: string, me
     seedCount = draws.length;
   } else {
     const d = draws[0]!;
-    const rows = drawStandings(d, event.bestOf);
+    const rows = drawStandings(d);
     const size = Math.min(
       event.knockoutSize ?? 16,
       2 ** Math.floor(Math.log2(Math.max(2, rows.length))),
@@ -765,7 +766,7 @@ export async function eventPodium(eventId: string) {
   if (draws.length === 1 && event.drawType === 'ROUND_ROBIN') {
     const d = draws[0]!;
     if (d.matches.some((m) => !DONE.includes(m.status as never))) return null;
-    const rows = drawStandings(d, event.bestOf);
+    const rows = drawStandings(d);
     const at = (i: number) => name(d.entries.find((e) => e.id === rows[i]?.id));
     return { first: at(0), second: at(1), third: thirds([at(2)]) };
   }

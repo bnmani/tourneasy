@@ -47,7 +47,7 @@ export type ResultForStandings = {
   b: string;
   winner: string | null;
   games: Game[];
-  /** Walkover: a win for the winner in straight games, with the full score (21-0 per game). */
+  /** Walkover: a win for the winner in straight games, with the full score (e.g. 21-0 per game). */
   walkover?: boolean;
 };
 
@@ -93,7 +93,7 @@ function tally(
     (aWon ? rb : ra).lost += 1;
     if (r.walkover) {
       // Walkover (D125): the winner is credited the full score of every game they would have
-      // needed (21-0 each), so the points and games reflect a win.
+      // needed (pointsToWin-0 each), so the points and games reflect a win.
       const needed = Math.ceil(rules.bestOf / 2);
       const full = needed * rules.pointsToWin;
       (aWon ? ra : rb).gamesFor += needed;
