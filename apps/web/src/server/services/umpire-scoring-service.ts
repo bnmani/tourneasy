@@ -24,7 +24,7 @@ import { AppError, validationError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
 import { parseInput } from '../lib/validation';
 import { assertCan, assertCanManageTournament } from './permissions';
-import { recordResult } from './results-service';
+import { recordResult, recordRetirement, recordWalkover } from './results-service';
 import type { Actor } from './session-service';
 import { activeUmpire, assertNoOtherHold } from './umpire-court-service';
 
@@ -336,6 +336,69 @@ export async function finishMatch(
   });
 }
 
+export type EarlyEnd = { outcome: 'WALKOVER' | 'RETIRED'; winner: 'A' | 'B' };
+
+const EARLY_ACTION = 'match.umpireEarlyEnd';
+const EARLY_REJECT_ACTION = 'match.umpireEarlyEndReject';
+
+/**
+ * The walkover or retirement waiting on the desk, if that is how the match got there. Kept in
+ * the audit log, like desk corrections: the latest entry counts, so one the desk sent back no
+ * longer does.
+ */
+async function pendingEarlyEnd(db: Tx | typeof prisma, matchId: string) {
+  const rows = await db.auditLog.findMany({
+    where: {
+      entityType: 'Match',
+      entityId: matchId,
+      action: { in: [EARLY_ACTION, EARLY_REJECT_ACTION] },
+    },
+    select: { action: true, createdAt: true, after: true },
+  });
+  const versionOf = (r: (typeof rows)[number]) => (r.after as { version: number }).version;
+  const latest = rows.sort((a, b) => versionOf(b) - versionOf(a))[0];
+  if (latest?.action !== EARLY_ACTION) return null;
+  const after = latest.after as EarlyEnd & { games: Game[]; umpireName: string };
+  return { ...after, at: latest.createdAt };
+}
+
+/**
+ * A side cannot play (walkover) or cannot go on (retirement): the umpire names the winner and
+ * the desk confirms, like a score. Which of the two it is follows from whether a point was
+ * played. Sending the same winner again changes nothing.
+ */
+export async function endMatchEarly(
+  umpireId: string,
+  matchId: string,
+  winner: 'A' | 'B',
+): Promise<EarlyEnd & { status: 'AWAITING_DESK'; games: Game[] }> {
+  if (winner !== 'A' && winner !== 'B') throw new AppError('validation');
+  return transaction(async (tx) => {
+    const { match, rules } = await loadForUmpire(tx, umpireId, matchId);
+    if (match.status === 'AWAITING_DESK') {
+      const sent = await pendingEarlyEnd(tx, matchId);
+      if (sent?.winner !== winner) throw new AppError('statusTransition');
+      return { status: 'AWAITING_DESK', outcome: sent.outcome, winner, games: sent.games };
+    }
+    if (match.status !== 'IN_PROGRESS') throw new AppError('statusTransition');
+    const { log } = await storedLog(tx, matchId);
+    const { games } = applyEvents([], log, rules, match.umpireStartServer ?? 'A');
+    // A decided score is finished the normal way.
+    if (checkMatchScore(games, rules).ok) throw new AppError('statusTransition');
+    const outcome = games.length ? 'RETIRED' : 'WALKOVER';
+    const version = await bumpVersion(tx, matchId, match.version, { status: 'AWAITING_DESK' });
+    const umpire = await activeUmpire(umpireId, tx);
+    await writeAudit(tx, {
+      actorId: null,
+      action: EARLY_ACTION,
+      entityType: 'Match',
+      entityId: matchId,
+      after: { outcome, winner, games, umpireId, umpireName: umpire.displayName, version },
+    });
+    return { status: 'AWAITING_DESK', outcome, winner, games };
+  });
+}
+
 // ---------------------------------------------------------------------------------------------
 // The match desk. The umpire's log is never changed here: a desk correction is an audit entry
 // (old score, new score, reason, actor, time) and the desk score is the latest correction, or
@@ -444,6 +507,8 @@ export async function correctMatchScore(
     if (desk.match.status !== 'AWAITING_DESK') throw new AppError('statusTransition');
     // The desk must have seen the current state: refuse before any write.
     if (version !== desk.match.version) throw new AppError('resultConflict');
+    // A walkover or retirement is confirmed or sent back, not rescored.
+    if (await pendingEarlyEnd(tx, matchId)) throw new AppError('statusTransition');
     const check = checkMatchScore(next, desk.rules);
     if (!check.ok) {
       throw validationError({
@@ -477,8 +542,54 @@ export async function confirmMatchResult(
   if (desk.match.status !== 'AWAITING_DESK') throw new AppError('statusTransition');
   // Only the version the desk was shown can be confirmed (recordResult checks it again).
   if (version !== desk.match.version) throw new AppError('resultConflict');
-  const games = await deskGames(prisma, desk);
-  await recordResult(actor, matchId, { games, version }, meta);
+  const early = await pendingEarlyEnd(prisma, matchId);
+  if (early?.outcome === 'WALKOVER') {
+    await recordWalkover(actor, matchId, { winner: early.winner }, meta);
+  } else if (early) {
+    await recordRetirement(actor, matchId, { winner: early.winner, games: early.games }, meta);
+  } else {
+    const games = await deskGames(prisma, desk);
+    await recordResult(actor, matchId, { games, version }, meta);
+  }
+}
+
+/** The desk disagrees with a walkover or retirement: the match goes back on court. */
+export async function rejectEarlyEnd(
+  actor: Actor,
+  matchId: string,
+  meta: RequestMeta,
+  version: number,
+): Promise<void> {
+  await transaction(async (tx) => {
+    const desk = await loadDeskMatch(tx, matchId);
+    await assertCan(actor, desk.match.draw.event.tournamentId, 'results');
+    if (desk.match.status !== 'AWAITING_DESK' || !(await pendingEarlyEnd(tx, matchId))) {
+      throw new AppError('statusTransition');
+    }
+    if (version !== desk.match.version) throw new AppError('resultConflict');
+    // The desk may have put the next match on this court in the meantime.
+    const slot = await tx.courtSlot.findUnique({
+      where: { matchId },
+      select: { courtId: true, tournamentId: true },
+    });
+    if (
+      slot &&
+      (await tx.match.count({
+        where: { id: { not: matchId }, status: { in: ['IN_PROGRESS', 'CALLED'] }, slot },
+      }))
+    ) {
+      throw new AppError('courtInUse');
+    }
+    const stored = await bumpVersion(tx, matchId, version, { status: 'IN_PROGRESS' });
+    await writeAudit(tx, {
+      actorId: actor.userId,
+      action: EARLY_REJECT_ACTION,
+      entityType: 'Match',
+      entityId: matchId,
+      after: { version: stored },
+      meta,
+    });
+  });
 }
 
 export type DeskChangeLogEntry = {
@@ -494,7 +605,8 @@ export type DeskChangeLogEntry = {
 export async function umpireDeskReview(actor: Actor, matchId: string) {
   const desk = await loadDeskMatch(prisma, matchId);
   await assertCanManageTournament(actor, desk.match.draw.event.tournamentId);
-  const [games, current, last, audit] = await Promise.all([
+  const [early, games, current, last, audit] = await Promise.all([
+    pendingEarlyEnd(prisma, matchId),
     umpireGames(prisma, desk),
     deskGames(prisma, desk),
     prisma.umpireEvent.findFirst({
@@ -518,10 +630,11 @@ export async function umpireDeskReview(actor: Actor, matchId: string) {
       },
     }),
   ]);
-  const changeLog: DeskChangeLogEntry[] = [];
-  if (last) {
-    changeLog.push({ at: last.createdAt, by: last.umpire.displayName, kind: 'sent' });
-  }
+  // A walkover has no points, so who sent it comes from the walkover itself.
+  const sent = early
+    ? { at: early.at, by: early.umpireName }
+    : last && { at: last.createdAt, by: last.umpire.displayName };
+  const changeLog: DeskChangeLogEntry[] = sent ? [{ ...sent, kind: 'sent' }] : [];
   for (const row of audit) {
     const before = row.before as { games?: Game[] } | null;
     const after = row.after as { games?: Game[]; reason?: string } | null;
@@ -537,7 +650,8 @@ export async function umpireDeskReview(actor: Actor, matchId: string) {
   return {
     status: desk.match.status,
     version: desk.match.version,
-    umpire: { name: last?.umpire.displayName ?? '', games, sentAt: last?.createdAt ?? null },
+    early: early && { outcome: early.outcome, winner: early.winner },
+    umpire: { name: sent?.by ?? '', games, sentAt: sent?.at ?? null },
     games: current,
     corrected: audit.some((a) => a.action === CORRECT_ACTION),
     changeLog,

@@ -1,5 +1,5 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import {
@@ -37,13 +37,16 @@ export default function MatchScreen() {
   // Read the server's state now, so the seq counter is lifted before any tap.
   const [state, setState] = useState<MatchState | null>(null);
   const [loaded, setLoaded] = useState(false);
-  useEffect(() => {
-    if (!token) return;
-    loadMatchState(params.matchId, token)
-      .then(setState)
-      .catch(() => undefined)
-      .finally(() => setLoaded(true));
-  }, [token, params.matchId]);
+  // On focus, not only once: swiping back here from scoring must show where the match is now.
+  useFocusEffect(
+    useCallback(() => {
+      if (!token) return;
+      loadMatchState(params.matchId, token)
+        .then(setState)
+        .catch(() => undefined)
+        .finally(() => setLoaded(true));
+    }, [token, params.matchId]),
+  );
   const status = state?.status ?? params.status;
   // Only an IN_PROGRESS match is scored here. The serve choice is offered when it has no stored
   // start server and no events; once it has either, it is scoring.
@@ -71,7 +74,7 @@ export default function MatchScreen() {
     setBusy(true);
     try {
       if (params.courtId) await releaseCourt(token, params.courtId);
-      router.replace('/umpire/courts');
+      router.dismissTo('/umpire/courts');
     } catch (e) {
       if (isUnauthorized(e)) toSignIn();
       else setMessage(t('Could not give up this court. Try again.'));
@@ -130,6 +133,13 @@ export default function MatchScreen() {
           />
         )}
         <UButton title={t('Change court')} onPress={() => void changeCourt()} busy={busy} />
+        {ready ? (
+          <UButton
+            variant="text"
+            title={t('Walkover or retirement')}
+            onPress={() => router.push({ pathname: '/umpire/early-end', params: carry })}
+          />
+        ) : null}
       </View>
     </UScreen>
   );

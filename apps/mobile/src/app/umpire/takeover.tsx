@@ -54,7 +54,7 @@ function PendingView(params: Params) {
       fetchCourts(token)
         .then((courts) => {
           const court = courts.find((c) => c.id === params.courtId);
-          if (court?.status === 'HELD_BY_ME') router.replace('/umpire/courts');
+          if (court?.status === 'HELD_BY_ME') router.dismissTo('/umpire/courts');
         })
         .catch((e) => {
           if (isUnauthorized(e)) toSignIn();
@@ -84,7 +84,10 @@ function PendingView(params: Params) {
         })}
       </UText>
       <View style={styles.bottom}>
-        <UButton title={t('Back to court list')} onPress={() => router.replace('/umpire/courts')} />
+        <UButton
+          title={t('Back to court list')}
+          onPress={() => router.dismissTo('/umpire/courts')}
+        />
       </View>
     </UScreen>
   );
@@ -102,7 +105,7 @@ function AnswerView(params: Params) {
     setError(null);
     try {
       await answerTakeover(token, params.requestId, value);
-      router.replace('/umpire/courts');
+      router.dismissTo('/umpire/courts');
     } catch (e) {
       if (isUnauthorized(e)) toSignIn();
       else setError(t('Could not send your answer. Try again.'));

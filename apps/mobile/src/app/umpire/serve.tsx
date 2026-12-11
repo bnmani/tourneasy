@@ -86,7 +86,7 @@ export default function ServeScreen() {
         <UButton
           variant="text"
           title={t('Back to court list')}
-          onPress={() => router.replace('/umpire/courts')}
+          onPress={() => router.dismissTo('/umpire/courts')}
         />
       </View>
     </UScreen>

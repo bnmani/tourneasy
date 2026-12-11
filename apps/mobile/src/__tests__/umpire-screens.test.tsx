@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 
 import CourtsScreen from '@/app/umpire/courts';
@@ -27,13 +27,27 @@ jest.mock('@/lib/api', () => ({
 }));
 
 let mockParams: Record<string, string> = {};
-const mockRouter = { replace: jest.fn(), push: jest.fn(), back: jest.fn() };
+const mockRouter = {
+  replace: jest.fn(),
+  push: jest.fn(),
+  back: jest.fn(),
+  dismissTo: jest.fn(),
+};
+/** Runs the screen's focus effects again, as swiping back onto it does. */
+let mockRefocus: () => void = () => undefined;
 jest.mock('expo-router', () => ({
   get router() {
     return mockRouter;
   },
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
+  useFocusEffect: (effect: () => void) => {
+    const { useEffect } = jest.requireActual('react');
+    useEffect(() => {
+      mockRefocus = effect;
+      return effect();
+    }, [effect]);
+  },
 }));
 
 const get = apiGet as jest.Mock;
@@ -342,6 +356,14 @@ describe('match screen serve choice', () => {
     expect(screen.queryByText('Start match')).toBeNull();
   });
 
+  it('reads the match again when the umpire swipes back to it', async () => {
+    open({ umpireStartServer: null, lastSeq: 0 });
+    expect(await screen.findByText('Start match')).toBeTruthy();
+    get.mockResolvedValue(serverState({ umpireStartServer: 'A', lastSeq: 4 }));
+    act(() => mockRefocus());
+    expect(await screen.findByText('Continue scoring')).toBeTruthy();
+  });
+
   it.each(['SCHEDULED', 'CALLED'])(
     'a %s match waits for the desk and has no Start button',
     async (status) => {
@@ -360,5 +382,106 @@ describe('match screen serve choice', () => {
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(await screen.findByText('Change court')).toBeTruthy();
     expect(screen.queryByText('Start match')).toBeNull();
+  });
+});
+
+describe('back to the court list', () => {
+  const WaitingScreen = require('@/app/umpire/waiting').default;
+
+  // A replace would keep the finished match underneath, one swipe away.
+  it('closes the screens above it', () => {
+    mockParams = { matchId: M, matchNumber: '12', games: '[[21,5]]' };
+    renderScreen(<WaitingScreen />);
+    fireEvent.press(screen.getByLabelText('Back to court list'));
+    expect(mockRouter.dismissTo).toHaveBeenCalledWith('/umpire/courts');
+  });
+});
+
+describe('returning to the court list', () => {
+  it('loads the courts again', async () => {
+    const court = (number: number) => ({
+      courts: [{ id: 'c', number, name: null, status: 'FREE', holderName: null, match: null }],
+    });
+    get.mockResolvedValue(court(3));
+    renderScreen(<CourtsScreen />);
+    expect(await screen.findByText('3')).toBeTruthy();
+    get.mockResolvedValue(court(7));
+    act(() => mockRefocus());
+    expect(await screen.findByText('7')).toBeTruthy();
+  });
+});
+
+describe('walkover and retirement', () => {
+  const EarlyEndScreen = require('@/app/umpire/early-end').default;
+  const MatchScreen = require('@/app/umpire/match/[matchId]').default;
+  const WaitingScreen = require('@/app/umpire/waiting').default;
+  const send = () => screen.getByLabelText('Send to the desk');
+  const sendDisabled = () => send().props.accessibilityState.disabled;
+
+  it('with no points is a walkover, sent once the winner is chosen', async () => {
+    mockParams = { matchId: M, matchNumber: '12' };
+    post.mockResolvedValue({
+      status: 'AWAITING_DESK',
+      outcome: 'WALKOVER',
+      winner: 'B',
+      games: [],
+    });
+    renderScreen(<EarlyEndScreen />);
+    expect(await screen.findByText(/this is a walkover/)).toBeTruthy();
+    expect(sendDisabled()).toBe(true);
+    fireEvent.press(screen.getByLabelText('Side B wins'));
+    await waitFor(() => expect(sendDisabled()).toBe(false));
+    fireEvent.press(send());
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(post).toHaveBeenCalledWith(
+      `/umpire/matches/${M}/early-end`,
+      { winner: 'B' },
+      'sess',
+      expect.anything(),
+    );
+    expect(mockRouter.replace.mock.calls[0][0]).toMatchObject({
+      pathname: '/umpire/waiting',
+      params: { outcome: 'WALKOVER', winner: 'B' },
+    });
+  });
+
+  it('with points played is a retirement', async () => {
+    mockParams = { matchId: M };
+    get.mockResolvedValue(serverState({ games: [[4, 2]], lastSeq: 6 }));
+    renderScreen(<EarlyEndScreen />);
+    expect(await screen.findByText(/this is a retirement/)).toBeTruthy();
+  });
+
+  it('waits until every point has reached the server', async () => {
+    mockParams = { matchId: M };
+    await enqueue(M, { id: 'p1', seq: 1, kind: 'POINT', side: 'A' });
+    post.mockRejectedValue(Object.assign(new Error('x'), { status: null }));
+    renderScreen(<EarlyEndScreen />);
+    expect(await screen.findByText(/Waiting to sync/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Side A wins'));
+    expect(sendDisabled()).toBe(true);
+  });
+
+  it('is offered while scoring', async () => {
+    mockParams = { matchId: M };
+    renderScreen(<ScoringScreen />);
+    fireEvent.press(await screen.findByLabelText('Walkover or retirement'));
+    expect(mockRouter.push.mock.calls[0][0]).toMatchObject({ pathname: '/umpire/early-end' });
+  });
+
+  it('is offered before the match is started, for a player who did not show up', async () => {
+    mockParams = { matchId: M, status: 'IN_PROGRESS' };
+    get.mockResolvedValue(serverState({ umpireStartServer: null, lastSeq: 0 }));
+    renderScreen(<MatchScreen />);
+    fireEvent.press(await screen.findByLabelText('Walkover or retirement'));
+    expect(mockRouter.push.mock.calls[0][0]).toMatchObject({ pathname: '/umpire/early-end' });
+  });
+
+  it('the waiting screen says what was sent and who wins', () => {
+    // A match with no player names remembered from the court list.
+    mockParams = { matchId: 'unnamed', outcome: 'WALKOVER', winner: 'B', games: '[]' };
+    renderScreen(<WaitingScreen />);
+    expect(screen.getByText('Walkover sent to the desk')).toBeTruthy();
+    expect(screen.getByText('Side B wins')).toBeTruthy();
   });
 });
