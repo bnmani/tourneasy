@@ -66,3 +66,21 @@ export function applyEvents(
   }
   return state();
 }
+
+export type ScoreProgress = {
+  bestOf: number;
+  /** The last game is decided but the match is not: the next point starts the next game. */
+  gameOver: boolean;
+  /** The match is decided and can be sent to the desk. */
+  matchOver: boolean;
+};
+
+/** What the umpire's screen needs to say about a replayed score besides the numbers. */
+export function scoreProgress(result: ApplyResult, rules: ScoringRules): ScoreProgress {
+  const last = result.games[result.games.length - 1];
+  return {
+    bestOf: rules.bestOf,
+    gameOver: !result.finished && last !== undefined && gameWinner(last, rules) !== null,
+    matchOver: result.finished,
+  };
+}

@@ -518,7 +518,11 @@ export const nl: Record<string, string> = {
   'Start scoring': 'Begin met scoren',
   'Back to court list': 'Terug naar de banenlijst',
   serving: 'serveert',
-  'Game {number} of 3': 'Game {number} van 3',
+  'Game {number} of {total}': 'Game {number} van {total}',
+  'Game {number} won {score}. Game {next} is ready.':
+    'Game {number} gewonnen met {score}. Game {next} staat klaar.',
+  'The match is decided. Tap Finish match to send the score.':
+    'De wedstrijd is beslist. Tik op Wedstrijd afronden om de score door te sturen.',
   Offline: 'Offline',
   '{count} waiting to sync': '{count} wachten op synchronisatie',
   'Points keep working. They sync automatically when the signal returns. The final score waits until all points have synced.':

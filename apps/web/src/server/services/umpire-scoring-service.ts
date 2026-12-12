@@ -13,9 +13,11 @@ import {
   applyEvents,
   checkMatchScore,
   rulesForMatch,
+  scoreProgress,
   type Game,
   type RejectReason,
   type ScoreEvent,
+  type ScoreProgress,
 } from '@tourneasy/shared';
 import { Prisma, prisma } from '@tourneasy/db';
 import { z } from 'zod';
@@ -44,7 +46,7 @@ export type PostEventsResult = {
   lastSeq: number;
   /** Set when the rules refused an event; it and the events after it were not written. */
   rejected?: RejectReason;
-};
+} & ScoreProgress;
 
 const FINAL = ['AWAITING_DESK', 'COMPLETED', 'WALKOVER', 'RETIRED'];
 
@@ -237,6 +239,7 @@ export async function postEvents(
         games: result.games,
         version: match.version,
         lastSeq: highestSeq,
+        ...scoreProgress(result, rules),
         ...(rejected ? { rejected } : {}),
       };
     };
@@ -298,7 +301,7 @@ export type MatchState = {
   lastSeq: number;
   /** The serve choice stored for the match, or null while none was made. */
   umpireStartServer: 'A' | 'B' | null;
-};
+} & ScoreProgress;
 
 /** The score as the server has it, for the umpire who holds the court. */
 export async function getMatchState(umpireId: string, matchId: string): Promise<MatchState> {
@@ -313,6 +316,7 @@ export async function getMatchState(umpireId: string, matchId: string): Promise<
       serving: result.serving,
       lastSeq,
       umpireStartServer: match.umpireStartServer,
+      ...scoreProgress(result, rules),
     };
   });
 }

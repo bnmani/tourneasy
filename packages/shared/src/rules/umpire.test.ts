@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { umpireEventSchema } from '../schemas/umpire';
-import { applyEvents, type ScoreEvent } from './umpire';
+import { applyEvents, scoreProgress, type ScoreEvent } from './umpire';
 const rules = { bestOf: 3, pointsToWin: 21, pointsCap: 30 };
 
 let n = 0;
@@ -125,5 +125,38 @@ describe('umpireEventSchema', () => {
     expect(umpireEventSchema.safeParse({ id: 'a', kind: 'UNDO' }).success).toBe(true);
     expect(umpireEventSchema.safeParse({ id: 'a', kind: 'POINT' }).success).toBe(false);
     expect(umpireEventSchema.safeParse({ id: 'a', kind: 'UNDO', side: 'B' }).success).toBe(false);
+  });
+});
+
+describe('scoreProgress', () => {
+  const progress = (events: ScoreEvent[]) => scoreProgress(applyEvents([], events, rules), rules);
+
+  it('is mid-game before any game is decided', () => {
+    expect(progress([])).toEqual({ bestOf: 3, gameOver: false, matchOver: false });
+    expect(progress(points('A', 20))).toEqual({ bestOf: 3, gameOver: false, matchOver: false });
+  });
+
+  it('says a game is over at 21 with a two-point lead, before the next point starts the next game', () => {
+    const r = progress([...points('B', 8), ...points('A', 21)]);
+    expect(r).toEqual({ bestOf: 3, gameOver: true, matchOver: false });
+  });
+
+  it('is not over at 21-20', () => {
+    expect(progress([...points('A', 20), ...points('B', 20), point('A')]).gameOver).toBe(false);
+  });
+
+  it('is mid-game again once the next game has a point', () => {
+    expect(progress([...points('A', 21), point('B')]).gameOver).toBe(false);
+  });
+
+  it('says the match is over when a side has won two games, and not that a game is over', () => {
+    const r = progress([...points('A', 21), ...points('A', 21)]);
+    expect(r).toEqual({ bestOf: 3, gameOver: false, matchOver: true });
+  });
+
+  it('follows the best of 1', () => {
+    const one = { bestOf: 1, pointsToWin: 21, pointsCap: 30 };
+    const result = applyEvents([], points('B', 21), one);
+    expect(scoreProgress(result, one)).toEqual({ bestOf: 1, gameOver: false, matchOver: true });
   });
 });
