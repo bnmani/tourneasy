@@ -138,6 +138,9 @@ async function MatchCard({ match, entries }: { match: Match; entries: Map<string
       {match.status === 'WALKOVER' && (
         <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('walkover')}</p>
       )}
+      {match.status === 'RETIRED' && (
+        <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('retired')}</p>
+      )}
       {match.status === 'DISQUALIFIED' && (
         <p className="px-2.5 py-1 text-xs text-muted-foreground">{t('disqualified')}</p>
       )}
