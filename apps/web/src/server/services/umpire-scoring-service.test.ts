@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { resetDatabase } from '@/test/db';
 import { claimCourt, listCourts, releaseCourt } from './umpire-court-service';
 import {
+  endMatchEarly,
   finishMatch,
   loadForUmpire,
   notifyPaper,
@@ -212,6 +213,31 @@ describe('court holds', () => {
     expect(forAnna[0]!.status).toBe('HELD_BY_ME');
     await prisma.match.update({ where: { id: s.match.id }, data: { status: 'COMPLETED' } });
     expect((await listCourts(s.tournament.id, s.anna.id))[0]!.match).toBeNull();
+  });
+
+  // The umpire picks a court for every match, in the same court or another one.
+  it('lets go of the umpire’s court once its match is sent to the desk', async () => {
+    const s = await started('A');
+    await postEvents(s.anna.id, s.match.id, [point('A'), point('A'), point('A')]);
+    await endMatchEarly(s.anna.id, s.match.id, 'A');
+    const list = await listCourts(s.tournament.id, s.anna.id);
+    expect(list[0]).toMatchObject({ status: 'FREE', holderName: null, match: null });
+    expect(await prisma.courtHold.count({ where: { umpireId: s.anna.id } })).toBe(0);
+    // She can take the other court straight away, or the same one again.
+    await expect(claimCourt(s.anna.id, s.court2.id)).resolves.toBeUndefined();
+  });
+
+  it('keeps the court while its match is still being played', async () => {
+    const s = await started('A');
+    const list = await listCourts(s.tournament.id, s.anna.id);
+    expect(list[0]).toMatchObject({ status: 'HELD_BY_ME', match: { status: 'IN_PROGRESS' } });
+  });
+
+  it('lets go of a held court that has no match at all', async () => {
+    const s = await setup();
+    await claimCourt(s.anna.id, s.court2.id);
+    const list = await listCourts(s.tournament.id, s.anna.id);
+    expect(list[1]).toMatchObject({ status: 'FREE', match: null });
   });
 });
 
