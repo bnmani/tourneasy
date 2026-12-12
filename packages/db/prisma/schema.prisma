@@ -208,6 +208,8 @@ enum MatchStatus {
   COMPLETED
   WALKOVER
   RETIRED
+  /// The Referee disqualified one side; the other side wins.
+  DISQUALIFIED
   BYE
   CANCELLED
 }

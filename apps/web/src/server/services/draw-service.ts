@@ -659,7 +659,7 @@ export async function publishDraws(
     const played = await prisma.match.count({
       where: {
         draw: { eventId },
-        status: { in: ['IN_PROGRESS', 'COMPLETED', 'WALKOVER', 'RETIRED'] },
+        status: { in: ['IN_PROGRESS', 'COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'] },
       },
     });
     if (played > 0) throw new AppError('drawStarted');

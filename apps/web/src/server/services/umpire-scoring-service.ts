@@ -26,7 +26,12 @@ import { AppError, validationError } from '../lib/errors';
 import type { RequestMeta } from '../lib/request-meta';
 import { parseInput } from '../lib/validation';
 import { assertCan, assertCanManageTournament } from './permissions';
-import { recordResult, recordRetirement, recordWalkover } from './results-service';
+import {
+  recordDisqualification,
+  recordResult,
+  recordRetirement,
+  recordWalkover,
+} from './results-service';
 import type { Actor } from './session-service';
 import { activeUmpire, assertNoOtherHold } from './umpire-court-service';
 
@@ -48,7 +53,7 @@ export type PostEventsResult = {
   rejected?: RejectReason;
 } & ScoreProgress;
 
-const FINAL = ['AWAITING_DESK', 'COMPLETED', 'WALKOVER', 'RETIRED'];
+const FINAL = ['AWAITING_DESK', 'COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'];
 
 /**
  * Loads the match for an umpire who holds its court; anyone else is refused. The court's hold
@@ -342,8 +347,8 @@ export async function finishMatch(
 
 /**
  * How a match ended early. A disqualification is the Referee's decision after misconduct; it is
- * kept in the audit log with the umpire's report, and is stored as a retirement (or a walkover when
- * no point was played) once the desk confirms it.
+ * kept in the audit log with the umpire's report, and is stored as a disqualification, with the
+ * score so far, once the desk confirms it.
  */
 export type EarlyEnd = { outcome: 'WALKOVER' | 'RETIRED' | 'DISQUALIFIED'; winner: 'A' | 'B' };
 
@@ -555,9 +560,15 @@ export async function confirmMatchResult(
   // Only the version the desk was shown can be confirmed (recordResult checks it again).
   if (version !== desk.match.version) throw new AppError('resultConflict');
   const early = await pendingEarlyEnd(prisma, matchId);
-  // A disqualification is stored like a retirement, or like a walkover when nothing was played.
-  if (early?.outcome === 'WALKOVER' || (early?.outcome === 'DISQUALIFIED' && !early.games.length)) {
+  if (early?.outcome === 'WALKOVER') {
     await recordWalkover(actor, matchId, { winner: early.winner }, meta);
+  } else if (early?.outcome === 'DISQUALIFIED') {
+    await recordDisqualification(
+      actor,
+      matchId,
+      { winner: early.winner, games: early.games },
+      meta,
+    );
   } else if (early) {
     await recordRetirement(actor, matchId, { winner: early.winner, games: early.games }, meta);
   } else {

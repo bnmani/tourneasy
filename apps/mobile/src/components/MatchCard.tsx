@@ -201,6 +201,8 @@ export function statusLabel(status: ScheduleMatch['status'], t: TranslateFn): st
       return t('Walkover');
     case 'RETIRED':
       return t('Retired');
+    case 'DISQUALIFIED':
+      return t('Disqualified');
     default:
       return null;
   }

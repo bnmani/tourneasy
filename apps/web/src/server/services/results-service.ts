@@ -34,7 +34,7 @@ import type { Actor } from './session-service';
 import { notifyMatchOnCourt } from './push-service';
 
 type Tx = Prisma.TransactionClient;
-const DONE = ['COMPLETED', 'WALKOVER', 'RETIRED', 'BYE'] as const;
+const DONE = ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED', 'BYE'] as const;
 
 async function loadMatch(matchId: string, db: Tx | typeof prisma = prisma) {
   const m = await db.match.findUnique({
@@ -179,7 +179,11 @@ async function assertFollowUpOpen(tx: Tx, matchId: string | null) {
 async function finish(
   tx: Tx,
   m: MatchForResult,
-  outcome: { winner: 'A' | 'B'; status: 'COMPLETED' | 'WALKOVER' | 'RETIRED'; games: Game[] },
+  outcome: {
+    winner: 'A' | 'B';
+    status: 'COMPLETED' | 'WALKOVER' | 'RETIRED' | 'DISQUALIFIED';
+    games: Game[];
+  },
   actor: Actor,
   meta: RequestMeta,
 ) {
@@ -298,6 +302,21 @@ export async function recordRetirement(
   const { games } = parseInput(gamesSchema, input);
   await prisma.$transaction((tx) =>
     finish(tx, m, { winner, status: 'RETIRED', games: games as Game[] }, actor, meta),
+  );
+}
+
+/** The Referee disqualified one side: the other side wins and the score so far is kept. */
+export async function recordDisqualification(
+  actor: Actor,
+  matchId: string,
+  input: unknown,
+  meta: RequestMeta,
+) {
+  const m = await authorise(actor, matchId);
+  const { winner } = parseInput(sideSchema, input);
+  const { games } = parseInput(gamesSchema, input);
+  await prisma.$transaction((tx) =>
+    finish(tx, m, { winner, status: 'DISQUALIFIED', games: games as Game[] }, actor, meta),
   );
 }
 
@@ -454,7 +473,7 @@ export function drawStandings(draw: StandingDraw): Standing[] {
       winner: m.winnerEntryId,
       games: m.sets.map((s) => [s.scoreA, s.scoreB] as Game),
       walkover: m.status === 'WALKOVER',
-      early: m.status === 'RETIRED',
+      early: m.status === 'RETIRED' || m.status === 'DISQUALIFIED',
     }));
   return standings(real, results, draw.event);
 }
@@ -623,7 +642,7 @@ export async function createKnockoutFromGroups(actor: Actor, eventId: string, me
 }
 
 /** Match states that mean something was played or is being played (a stage can't go then). */
-const PLAYED = ['COMPLETED', 'WALKOVER', 'RETIRED', 'IN_PROGRESS'] as const;
+const PLAYED = ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED', 'IN_PROGRESS'] as const;
 
 /**
  * Removes the knockout stage (D99), e.g. after a group result was corrected: only while none
@@ -779,7 +798,7 @@ export async function playerHistory(playerId: string, take = 30) {
   const mine = { registration: { participants: { some: { playerId, active: true } } } };
   const matches = await prisma.match.findMany({
     where: {
-      status: { in: ['COMPLETED', 'WALKOVER', 'RETIRED'] },
+      status: { in: ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'] },
       draw: { status: { not: 'DRAFT' } },
       OR: [{ entryA: mine }, { entryB: mine }],
     },
@@ -860,6 +879,7 @@ export async function playerHistory(playerId: string, take = 30) {
       won,
       walkover: m.status === 'WALKOVER',
       retired: m.status === 'RETIRED',
+      disqualified: m.status === 'DISQUALIFIED',
       score: m.sets
         .map((s) => (iAmA ? `${s.scoreA}-${s.scoreB}` : `${s.scoreB}-${s.scoreA}`))
         .join(', '),

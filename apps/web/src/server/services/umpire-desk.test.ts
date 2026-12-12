@@ -597,7 +597,7 @@ describe('walkover and retirement from the umpire', () => {
     expect(done.sets.map((x) => [x.scoreA, x.scoreB])).toEqual([[2, 0]]);
   });
 
-  it('a disqualification with points played is stored as a retirement with the score kept', async () => {
+  it('a disqualification with points played is stored as a disqualification with the score kept', async () => {
     const s = await onCourt(2);
     await expect(endMatchEarly(s.anna.id, s.match.id, 'B', 'DISQUALIFIED')).resolves.toMatchObject({
       outcome: 'DISQUALIFIED',
@@ -609,16 +609,18 @@ describe('walkover and retirement from the umpire', () => {
     });
     await confirmMatchResult(s.actor, s.match.id, meta, await ver(s));
     const done = await stored(s.match.id);
-    expect(done.status).toBe('RETIRED');
+    expect(done.status).toBe('DISQUALIFIED');
     expect(done.winnerEntryId).toBe(done.entryBId);
     expect(done.sets.map((x) => [x.scoreA, x.scoreB])).toEqual([[2, 0]]);
   });
 
-  it('a disqualification before any point is stored as a walkover', async () => {
+  it('a disqualification before any point is stored as a disqualification with no score', async () => {
     const s = await onCourt(0);
     await endMatchEarly(s.anna.id, s.match.id, 'B', 'DISQUALIFIED');
     await confirmMatchResult(s.actor, s.match.id, meta, await ver(s));
-    expect((await stored(s.match.id)).status).toBe('WALKOVER');
+    const done = await stored(s.match.id);
+    expect(done.status).toBe('DISQUALIFIED');
+    expect(done.sets).toEqual([]);
   });
 
   it('sending it again changes nothing, but the other winner is refused', async () => {

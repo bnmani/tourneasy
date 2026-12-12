@@ -512,6 +512,7 @@ export const nl: Record<string, string> = {
   'Could not send this to the desk. Try again.':
     'Versturen naar de tafel is niet gelukt. Probeer het opnieuw.',
   'Walkover sent to the desk': 'Walkover naar de tafel gestuurd',
+  Disqualified: 'Gediskwalificeerd',
   'Retirement sent to the desk': 'Opgave naar de tafel gestuurd',
   'Disqualification sent to the desk': 'Diskwalificatie naar de tafel gestuurd',
   'Walkover, retirement or disqualification': 'Walkover, opgave of diskwalificatie',

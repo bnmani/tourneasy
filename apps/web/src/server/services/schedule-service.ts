@@ -1050,7 +1050,7 @@ export async function scheduleExportItems(
   return matches.map((m) => toItem(m, locale, publishedAt, feeders, undefined, publicView));
 }
 
-const PLAYED = ['COMPLETED', 'WALKOVER', 'RETIRED'];
+const PLAYED = ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'];
 
 /**
  * Matches of these players in published schedules of published tournaments: planned ones by
@@ -1200,7 +1200,8 @@ export async function deskMatches(
       },
     };
   });
-  const done = (s: string) => s === 'COMPLETED' || s === 'WALKOVER' || s === 'RETIRED';
+  const done = (s: string) =>
+    s === 'COMPLETED' || s === 'WALKOVER' || s === 'RETIRED' || s === 'DISQUALIFIED';
   const filtered =
     view === 'now'
       ? // On court: by court number, then by time, so the courts always read in the same order.
