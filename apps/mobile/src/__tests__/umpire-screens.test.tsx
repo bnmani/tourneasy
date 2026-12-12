@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 
 import CourtsScreen from '@/app/umpire/courts';
 import FinishScreen from '@/app/umpire/finish';
+import MatchScreen from '@/app/umpire/match/[matchId]';
 import ScoringScreen from '@/app/umpire/scoring';
 import ServeScreen from '@/app/umpire/serve';
 import { apiGet, apiPost } from '@/lib/api';
@@ -280,6 +281,8 @@ describe('game and match over', () => {
     expect(screen.queryByText(/is ready/)).toBeNull();
     expect(screen.getByLabelText('Point for side A').props.accessibilityState.disabled).toBe(true);
     expect(screen.getByLabelText('Point for side B').props.accessibilityState.disabled).toBe(true);
+    // And they look switched off.
+    expect(screen.getByLabelText('Point for side A')).toHaveStyle({ opacity: 0.45 });
   });
 
   it('follows the number of games the event plays', async () => {
@@ -290,15 +293,45 @@ describe('game and match over', () => {
   });
 });
 
+describe('match overview', () => {
+  it('shows the score so far, game by game', async () => {
+    mockParams = { matchId: M, matchNumber: '1', round: '1' };
+    get.mockResolvedValue(
+      serverState({
+        games: [
+          [21, 8],
+          [3, 1],
+        ],
+        lastSeq: 40,
+        umpireStartServer: 'A',
+      }),
+    );
+    renderScreen(<MatchScreen />);
+    expect(await screen.findByText('Continue scoring')).toBeTruthy();
+    expect(screen.getAllByText('21')).toHaveLength(1);
+    expect(screen.getByText('8')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+  });
+
+  it('shows no scores before the first point', async () => {
+    mockParams = { matchId: M, matchNumber: '1', round: '1' };
+    get.mockResolvedValue(serverState({ games: [], lastSeq: 1, umpireStartServer: 'A' }));
+    renderScreen(<MatchScreen />);
+    expect(await screen.findByText('Continue scoring')).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
+  });
+});
+
 describe('sync status', () => {
-  it('keeps one place for it, so the score and taps do not move when a tap is waiting', async () => {
+  it('shows a tap waiting to sync in the card header, which keeps its place', async () => {
     mockParams = { matchId: M };
     // A send still in flight: the tap is waiting, but nothing has failed.
     let answer: (reply: unknown) => void = () => undefined;
     post.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     renderScreen(<ScoringScreen />);
-    const slot = await screen.findByTestId('sync-status');
-    expect(screen.queryByText(/waiting to sync/)).toBeNull();
+    const status = await screen.findByTestId('sync-status');
+    expect(status).toHaveTextContent(/Live/);
     await waitFor(() =>
       expect(screen.getByLabelText('Point for side A').props.accessibilityState.disabled).toBe(
         false,
@@ -306,13 +339,16 @@ describe('sync status', () => {
     );
     fireEvent.press(screen.getByLabelText('Point for side A'));
     expect(await screen.findByText(/1 waiting to sync/)).toBeTruthy();
-    expect(screen.getByTestId('sync-status')).toBe(slot);
-    expect(screen.getByTestId('sync-status')).toHaveTextContent(/1 waiting to sync/);
+    // One place on the card, not a banner above it: the same element now says it is waiting.
+    expect(screen.getAllByText(/waiting to sync/)).toHaveLength(1);
+    expect(screen.getByTestId('sync-status')).toBe(status);
+    expect(status).toHaveTextContent(/1 waiting to sync/);
     // Let the send finish, so it does not stay in flight for the tests after this one.
     answer({ applied: 1, serving: 'A', games: [[1, 0]], version: 2, lastSeq: 1 });
-    await waitFor(() => expect(screen.queryByText(/waiting to sync/)).toBeNull(), {
+    await waitFor(() => expect(screen.getByTestId('sync-status')).toHaveTextContent(/Live/), {
       timeout: 5000,
     });
+    expect(screen.queryByText(/waiting to sync/)).toBeNull();
   });
 });
 

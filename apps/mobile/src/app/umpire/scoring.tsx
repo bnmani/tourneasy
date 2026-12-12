@@ -153,14 +153,7 @@ export default function ScoringScreen() {
             )}
           </UText>
         </UNotice>
-      ) : (
-        // Always here, so a tap waiting to sync does not push the score and buttons down.
-        <View testID="sync-status" style={styles.syncSlot}>
-          {sync.waiting > 0 ? (
-            <UPill label={t('{count} waiting to sync', { count: sync.waiting })} />
-          ) : null}
-        </View>
-      )}
+      ) : null}
 
       {sync.problem === 'contactDesk' ? (
         <UNotice tone="warn">
@@ -254,7 +247,16 @@ export default function ScoringScreen() {
               {t('Saved on this phone')}
             </UText>
           ) : (
-            <UPill label={t('Live')} />
+            // One place on the card for both, so a tap waiting to sync moves nothing.
+            <View testID="sync-status">
+              <UPill
+                label={
+                  sync.waiting > 0
+                    ? t('{count} waiting to sync', { count: sync.waiting })
+                    : t('Live')
+                }
+              />
+            </View>
           )}
         </View>
         {sideRow('A')}
@@ -274,6 +276,7 @@ export default function ScoringScreen() {
               styles.tap,
               { borderColor: p.border, backgroundColor: p.bg },
               pressed && styles.pressed,
+              matchOver && styles.off,
             ]}
           >
             <Text style={[styles.tapName, { color: p.fg }]}>{sideName(side)}</Text>
@@ -321,8 +324,7 @@ const styles = StyleSheet.create({
   sideRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   gameCell: { width: 34, textAlign: 'center', fontSize: 17, fontVariant: ['tabular-nums'] },
   rule: { height: 1 },
-  syncSlot: { minHeight: 28, justifyContent: 'center', alignItems: 'flex-start' },
-  taps: { flexDirection: 'row', gap: 12, minHeight: 200 },
+  taps: { flexDirection: 'row', gap: 12, minHeight: 150 },
   tap: {
     flex: 1,
     borderWidth: 1,
@@ -335,5 +337,6 @@ const styles = StyleSheet.create({
   tapName: { fontSize: 14, fontFamily: font.semibold, textAlign: 'center' },
   tapPlus: { fontSize: 34, fontFamily: font.bold },
   pressed: { opacity: 0.75 },
+  off: { opacity: 0.45 },
   check: { minHeight: 44, justifyContent: 'center' },
 });

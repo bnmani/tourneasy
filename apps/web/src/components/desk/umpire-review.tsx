@@ -44,7 +44,7 @@ export async function UmpireReview({
       {games.map((g) => (
         <span
           key={g}
-          className="w-12 rounded-md border px-1 py-1.5 text-center text-sm tabular-nums"
+          className="h-9 w-12 shrink-0 rounded-md border px-1 py-1.5 text-center text-sm tabular-nums"
         >
           {list[g - 1]?.[side === 'A' ? 0 : 1] ?? ''}
         </span>
@@ -55,7 +55,7 @@ export async function UmpireReview({
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <span className="flex-1">{t('umpire.player')}</span>
       {games.map((g) => (
-        <span key={g} className="w-12 text-center whitespace-nowrap">
+        <span key={g} className="w-12 shrink-0 text-center whitespace-nowrap">
           {t('game', { number: g })}
         </span>
       ))}
