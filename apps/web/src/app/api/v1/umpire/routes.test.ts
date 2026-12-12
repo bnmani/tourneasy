@@ -229,12 +229,16 @@ describe('matches', () => {
     const body = await res.json();
     expect(Object.keys(body).sort()).toEqual([
       'applied',
+      'bestOf',
       'duplicates',
+      'gameOver',
       'games',
       'lastSeq',
+      'matchOver',
       'serving',
       'version',
     ]);
+    expect(body).toMatchObject({ gameOver: false, matchOver: false });
     expect(body.applied).toBe(3);
     expect(body.lastSeq).toBe(3);
     const fin = await finish(req('/f', { ...as(s.anna) }), m(s.match.id));

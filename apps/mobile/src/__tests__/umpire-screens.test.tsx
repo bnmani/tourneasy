@@ -226,6 +226,80 @@ describe('server-driven score', () => {
   });
 });
 
+describe('game and match over', () => {
+  it('says a finished game is over and that the next point starts the next game', async () => {
+    mockParams = { matchId: M };
+    get.mockResolvedValue(
+      serverState({ games: [[21, 8]], bestOf: 3, gameOver: true, matchOver: false }),
+    );
+    renderScreen(<ScoringScreen />);
+    expect(await screen.findByText('Game 1 is over. Tap a point to start game 2.')).toBeTruthy();
+    expect(screen.getByText('Game 1 of 3')).toBeTruthy();
+    expect(screen.getByLabelText('Point for side A').props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('says nothing about a game being over while it is still being played', async () => {
+    mockParams = { matchId: M };
+    get.mockResolvedValue(serverState({ games: [[20, 8]], bestOf: 3 }));
+    renderScreen(<ScoringScreen />);
+    await screen.findByText('Game 1 of 3');
+    expect(screen.queryByText(/is over/)).toBeNull();
+    expect(screen.queryByText(/match is decided/)).toBeNull();
+  });
+
+  it('says the match is decided, and stops taking points, once a side has won', async () => {
+    mockParams = { matchId: M };
+    get.mockResolvedValue(
+      serverState({
+        games: [
+          [21, 8],
+          [21, 5],
+        ],
+        bestOf: 3,
+        matchOver: true,
+      }),
+    );
+    renderScreen(<ScoringScreen />);
+    expect(
+      await screen.findByText('The match is decided. Tap Finish match to send the score.'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/is over/)).toBeNull();
+    expect(screen.getByLabelText('Point for side A').props.accessibilityState.disabled).toBe(true);
+    expect(screen.getByLabelText('Point for side B').props.accessibilityState.disabled).toBe(true);
+  });
+
+  it('follows the number of games the event plays', async () => {
+    mockParams = { matchId: M };
+    get.mockResolvedValue(serverState({ games: [[3, 1]], bestOf: 1 }));
+    renderScreen(<ScoringScreen />);
+    expect(await screen.findByText('Game 1 of 1')).toBeTruthy();
+  });
+});
+
+describe('sync status', () => {
+  it('keeps one place for it, so the score and taps do not move when a tap is waiting', async () => {
+    mockParams = { matchId: M };
+    // A send still in flight: the tap is waiting, but nothing has failed.
+    let answer: (reply: unknown) => void = () => undefined;
+    post.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    renderScreen(<ScoringScreen />);
+    const slot = await screen.findByTestId('sync-status');
+    expect(screen.queryByText(/waiting to sync/)).toBeNull();
+    await waitFor(() =>
+      expect(screen.getByLabelText('Point for side A').props.accessibilityState.disabled).toBe(
+        false,
+      ),
+    );
+    fireEvent.press(screen.getByLabelText('Point for side A'));
+    expect(await screen.findByText(/1 waiting to sync/)).toBeTruthy();
+    expect(screen.getByTestId('sync-status')).toBe(slot);
+    expect(screen.getByTestId('sync-status')).toHaveTextContent(/1 waiting to sync/);
+    // Let the send finish, so it does not stay in flight for the tests after this one.
+    answer({ applied: 1, serving: 'A', games: [[1, 0]], version: 2, lastSeq: 1 });
+    await waitFor(() => expect(screen.queryByText(/waiting to sync/)).toBeNull());
+  });
+});
+
 describe('scoring and finishing', () => {
   const point = { id: 'p1', seq: 1, kind: 'POINT' as const, side: 'A' as const };
 

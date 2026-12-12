@@ -73,6 +73,9 @@ export default function ScoringScreen() {
   const finishDisabled = !sync.loaded || !sync.finishable || sync.waiting > 0;
   const current = games[games.length - 1] ?? [0, 0];
   const gameNumber = Math.max(games.length, 1);
+  const gameOver = sync.score?.gameOver === true;
+  const matchOver = sync.score?.matchOver === true;
+  const bestOf = sync.score?.bestOf ?? 3;
   const needsServer = sync.loaded && !ready;
   const offline = sync.problem === 'retry' && sync.waiting > 0;
   const carry = {
@@ -116,8 +119,24 @@ export default function ScoringScreen() {
   return (
     <UScreen scroll>
       <UText muted bold size={17}>
-        {t('Game {number} of 3', { number: gameNumber })}
+        {t('Game {number} of {total}', { number: gameNumber, total: bestOf })}
       </UText>
+
+      {gameOver ? (
+        <UNotice>
+          <UText>
+            {t('Game {number} is over. Tap a point to start game {next}.', {
+              number: gameNumber,
+              next: gameNumber + 1,
+            })}
+          </UText>
+        </UNotice>
+      ) : null}
+      {matchOver ? (
+        <UNotice>
+          <UText>{t('The match is decided. Tap Finish match to send the score.')}</UText>
+        </UNotice>
+      ) : null}
 
       {offline ? (
         <UNotice>
@@ -131,11 +150,14 @@ export default function ScoringScreen() {
             )}
           </UText>
         </UNotice>
-      ) : sync.waiting > 0 ? (
-        <UNotice>
-          <UPill label={t('{count} waiting to sync', { count: sync.waiting })} />
-        </UNotice>
-      ) : null}
+      ) : (
+        // Always here, so a tap waiting to sync does not push the score and buttons down.
+        <View testID="sync-status" style={styles.syncSlot}>
+          {sync.waiting > 0 ? (
+            <UPill label={t('{count} waiting to sync', { count: sync.waiting })} />
+          ) : null}
+        </View>
+      )}
 
       {sync.problem === 'contactDesk' ? (
         <UNotice tone="warn">
@@ -243,7 +265,7 @@ export default function ScoringScreen() {
             key={side}
             accessibilityRole="button"
             accessibilityLabel={t('Point for side {side}', { side })}
-            disabled={!ready}
+            disabled={!ready || matchOver}
             onPress={() => void tap(side)}
             style={({ pressed }) => [
               styles.tap,
@@ -296,6 +318,7 @@ const styles = StyleSheet.create({
   sideRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   gameCell: { width: 34, textAlign: 'center', fontSize: 17, fontVariant: ['tabular-nums'] },
   rule: { height: 1 },
+  syncSlot: { minHeight: 28, justifyContent: 'center', alignItems: 'flex-start' },
   taps: { flexDirection: 'row', gap: 12, minHeight: 200 },
   tap: {
     flex: 1,

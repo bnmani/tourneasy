@@ -11,6 +11,12 @@ export type MatchState = {
   lastSeq: number;
   /** The serve choice stored on the server, or null while none was made. */
   umpireStartServer?: 'A' | 'B' | null;
+  /** How many games the match is the best of. Missing from an older server. */
+  bestOf?: number;
+  /** The last game is decided but the match is not: the next point starts the next game. */
+  gameOver?: boolean;
+  /** The match is decided and can be sent to the desk. */
+  matchOver?: boolean;
 };
 
 const key = (matchId: string) => `match-state:${matchId}`;
@@ -40,6 +46,10 @@ export async function recordServerState(matchId: string, reply: unknown): Promis
     lastSeq: typeof r.lastSeq === 'number' ? r.lastSeq : (before?.lastSeq ?? 0),
     umpireStartServer:
       r.umpireStartServer === undefined ? before?.umpireStartServer : r.umpireStartServer,
+    // These describe the score in this reply, so they are never carried over from an older one.
+    bestOf: typeof r.bestOf === 'number' ? r.bestOf : before?.bestOf,
+    gameOver: r.gameOver === true,
+    matchOver: r.matchOver === true,
   };
   await AsyncStorage.setItem(key(matchId), JSON.stringify(next));
   await seedSeq(matchId, next.lastSeq);
