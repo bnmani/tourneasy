@@ -265,7 +265,7 @@ async function MySchedule({
 }) {
   const [mine, followed] = await Promise.all([
     myMatches(actor, locale).then((all) =>
-      all.filter((m) => !['COMPLETED', 'WALKOVER', 'RETIRED'].includes(m.status)),
+      all.filter((m) => !['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'].includes(m.status)),
     ),
     followedMatches(actor, locale),
   ]);

@@ -11,6 +11,7 @@ export type ScheduleMatch = {
     | 'COMPLETED'
     | 'WALKOVER'
     | 'RETIRED'
+    | 'DISQUALIFIED'
     | 'BYE'
     | 'CANCELLED';
   /** Category, e.g. "Men's singles A". */
@@ -55,7 +56,10 @@ export function courtName(court: ScheduleMatch['court']): string | null {
 
 export const isLive = (m: ScheduleMatch) => m.status === 'IN_PROGRESS' || m.status === 'CALLED';
 export const isPlayed = (m: ScheduleMatch) =>
-  m.status === 'COMPLETED' || m.status === 'WALKOVER' || m.status === 'RETIRED';
+  m.status === 'COMPLETED' ||
+  m.status === 'WALKOVER' ||
+  m.status === 'RETIRED' ||
+  m.status === 'DISQUALIFIED';
 export const isComing = (m: ScheduleMatch) => m.status === 'SCHEDULED';
 
 /** Lower-case text search over both sides, the category, the round and the court. */

@@ -62,6 +62,7 @@ export async function MatchLine({
         )}
         {item.status === 'WALKOVER' && <span>{t('walkover')}</span>}
         {item.status === 'RETIRED' && <span>{t('retired')}</span>}
+        {item.status === 'DISQUALIFIED' && <span>{t('disqualified')}</span>}
         {item.changed === 'new' && (
           <span className="rounded-full bg-secondary px-2 py-0.5 font-bold text-secondary-foreground">
             {t('new')}

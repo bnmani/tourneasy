@@ -284,7 +284,11 @@ export async function resultsSummaries(now = new Date()) {
       events: {
         some: {
           draws: {
-            some: { matches: { some: { status: { in: ['COMPLETED', 'WALKOVER', 'RETIRED'] } } } },
+            some: {
+              matches: {
+                some: { status: { in: ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'] } },
+              },
+            },
           },
         },
       },
