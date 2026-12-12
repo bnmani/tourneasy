@@ -112,7 +112,9 @@ export async function UmpireReview({
           {early.outcome === 'WALKOVER'
             ? t('umpire.earlyWalkover', { name })
             : early.outcome === 'DISQUALIFIED'
-              ? t('umpire.earlyDisqualified', { name, score: scoreText(review.umpire.games) })
+              ? review.umpire.games.length
+                ? t('umpire.earlyDisqualified', { name, score: scoreText(review.umpire.games) })
+                : t('umpire.earlyDisqualifiedNoScore', { name })
               : t('umpire.earlyRetirement', { name, score: scoreText(review.umpire.games) })}
         </p>
         {log}
