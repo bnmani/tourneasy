@@ -218,7 +218,7 @@ describe('court holds', () => {
   // The umpire picks a court for every match, in the same court or another one.
   it('lets go of the umpire’s court once its match is sent to the desk', async () => {
     const s = await started('A');
-    await postEvents(s.anna.id, s.match.id, [point('A'), point('A'), point('A')]);
+    await postEvents(s.anna.id, s.match.id, [point('A'), point('B')]);
     await endMatchEarly(s.anna.id, s.match.id, 'A');
     const list = await listCourts(s.tournament.id, s.anna.id);
     expect(list[0]).toMatchObject({ status: 'FREE', holderName: null, match: null });
