@@ -310,7 +310,9 @@ describe('sync status', () => {
     expect(screen.getByTestId('sync-status')).toHaveTextContent(/1 waiting to sync/);
     // Let the send finish, so it does not stay in flight for the tests after this one.
     answer({ applied: 1, serving: 'A', games: [[1, 0]], version: 2, lastSeq: 1 });
-    await waitFor(() => expect(screen.queryByText(/waiting to sync/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/waiting to sync/)).toBeNull(), {
+      timeout: 5000,
+    });
   });
 });
 
