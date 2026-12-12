@@ -1445,6 +1445,8 @@
         "sentRetirement": "{time} · {name} (scheidsrechter) · Opgave verstuurd",
         "earlyWalkover": "Walkover: {name} wint. Er zijn geen punten gespeeld.",
         "earlyRetirement": "Opgave: {name} wint. De stand tot nu toe is {score}.",
+        "sentDisqualified": "{time} · {name} (scheidsrechter) · Diskwalificatie verstuurd",
+        "earlyDisqualified": "Diskwalificatie: {name} wint. De andere kant is door de wedstrijdleider gediskwalificeerd. De stand tot nu toe is {score}.",
         "confirmEarly": "Bevestigen: {name} wint?",
         "sendBack": "Terug naar de baan",
         "sendBackQuestion": "Deze wedstrijd terugsturen naar de baan? De scheidsrechter kan dan weer tellen.",

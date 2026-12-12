@@ -15,7 +15,8 @@ type Params = { matchId: string; courtNumber?: string; matchNumber?: string };
 
 /**
  * A side cannot play or cannot go on: the umpire picks the winner and the desk confirms. With no
- * points played it is a walkover, otherwise a retirement.
+ * points played it is a walkover, otherwise a retirement. If the Referee disqualified the other
+ * side, the umpire says so and it goes to the desk as a disqualification.
  */
 export default function EarlyEndScreen() {
   const t = useT();
@@ -26,6 +27,8 @@ export default function EarlyEndScreen() {
   const { token, toSignIn } = useUmpireAuth();
   const sync = useMatchSync(matchId, token, toSignIn);
   const [winner, setWinner] = useState<'A' | 'B' | null>(null);
+  // The Referee disqualified the other side (misconduct, refusing to play on).
+  const [disqualified, setDisqualified] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Ask the server for the score again: it decides between walkover and retirement.
@@ -49,7 +52,12 @@ export default function EarlyEndScreen() {
     setBusy(true);
     setError(null);
     try {
-      const result = await endMatchEarly(token, matchId, winner);
+      const result = await endMatchEarly(
+        token,
+        matchId,
+        winner,
+        disqualified ? 'DISQUALIFIED' : undefined,
+      );
       router.replace({
         pathname: '/umpire/waiting',
         params: {
@@ -98,7 +106,7 @@ export default function EarlyEndScreen() {
 
   return (
     <UScreen scroll>
-      <UHeader eyebrow={t('Walkover or retirement')} title={t('Who wins?')} />
+      <UHeader eyebrow={t('Walkover, retirement or disqualification')} title={t('Who wins?')} />
       {sync.score ? (
         <UText muted>
           {played
@@ -110,6 +118,26 @@ export default function EarlyEndScreen() {
       ) : null}
       {option('A')}
       {option('B')}
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={t('The Referee disqualified the other side')}
+        accessibilityState={{ checked: disqualified }}
+        onPress={() => setDisqualified((value) => !value)}
+      >
+        <UCard strong={disqualified}>
+          <View style={styles.option}>
+            <View style={styles.flex}>
+              <UText bold>{t('The Referee disqualified the other side')}</UText>
+              <UText muted size={13}>
+                {t('For misconduct or refusing to play on. The desk sees the reason.')}
+              </UText>
+            </View>
+            <View style={[styles.radio, { borderColor: p.accent }]}>
+              {disqualified ? <View style={[styles.dot, { backgroundColor: p.accent }]} /> : null}
+            </View>
+          </View>
+        </UCard>
+      </Pressable>
       {sync.waiting > 0 ? (
         <UText muted>{t('Waiting to sync. You can send this when every point has synced.')}</UText>
       ) : null}

@@ -227,4 +227,56 @@ describe('scoring per stage (D61)', () => {
       }).bestOf,
     ).toBe(3);
   });
+
+  it('credits the winner of a retirement or disqualification with a full win', () => {
+    // A leads 3-0 in game 1 when B goes out: A is credited both games at the full score, B keeps 0.
+    const [a1, b1] = standings(
+      ['a', 'b'],
+      [{ a: 'a', b: 'b', winner: 'a', games: [[3, 0]], early: true }],
+    );
+    expect(a1).toMatchObject({ won: 1, gamesFor: 2, pointsFor: 42, pointsAgainst: 0 });
+    expect(b1).toMatchObject({ lost: 1, gamesAgainst: 2, pointsFor: 0, pointsAgainst: 42 });
+  });
+
+  it('keeps the points the other side scored, and finished games as played', () => {
+    // A won game 1 21-15; in game 2 B led 10-8 when B was disqualified, so A wins the match.
+    const [a, b] = standings(
+      ['a', 'b'],
+      [
+        {
+          a: 'a',
+          b: 'b',
+          winner: 'a',
+          games: [
+            [21, 15],
+            [8, 10],
+          ],
+          early: true,
+        },
+      ],
+    );
+    expect(a).toMatchObject({ gamesFor: 2, gamesAgainst: 0, pointsFor: 42, pointsAgainst: 25 });
+    expect(b).toMatchObject({ gamesFor: 0, gamesAgainst: 2, pointsFor: 25, pointsAgainst: 42 });
+  });
+
+  it('counts a game the retiring side already won', () => {
+    // B won game 1 21-10, then A led 5-2 and B retired in game 2: B is the winner of the match.
+    const [b, a] = standings(
+      ['a', 'b'],
+      [
+        {
+          a: 'a',
+          b: 'b',
+          winner: 'b',
+          games: [
+            [10, 21],
+            [5, 2],
+          ],
+          early: true,
+        },
+      ],
+    );
+    expect(b).toMatchObject({ gamesFor: 2, gamesAgainst: 0, pointsFor: 42, pointsAgainst: 15 });
+    expect(a).toMatchObject({ gamesFor: 0, gamesAgainst: 2, pointsFor: 15, pointsAgainst: 42 });
+  });
 });

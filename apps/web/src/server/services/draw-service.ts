@@ -118,7 +118,7 @@ async function drawEntries(event: Awaited<ReturnType<typeof loadEvent>>) {
 }
 
 const drawInclude = {
-  event: { select: { bestOf: true, pointsToWin: true } },
+  event: { select: { bestOf: true, pointsToWin: true, pointsCap: true } },
   entries: {
     orderBy: { position: 'asc' },
     select: {
