@@ -141,7 +141,8 @@ function currentMatch(m: {
   };
 }
 
-const CURRENT = ['CALLED', 'IN_PROGRESS', 'AWAITING_DESK'] as const;
+// A match sent to the desk is no longer the umpire's: the court shows the next one, or waits.
+const CURRENT = ['CALLED', 'IN_PROGRESS'] as const;
 
 export async function listCourts(tournamentId: string, umpireId: string): Promise<CourtListItem[]> {
   const umpire = await activeUmpire(umpireId);
@@ -174,14 +175,29 @@ export async function listCourts(tournamentId: string, umpireId: string): Promis
       },
     },
   });
-  return courts.map((c) => ({
-    id: c.id,
-    number: c.number,
-    name: c.name,
-    status: !c.hold ? 'FREE' : c.hold.umpireId === umpireId ? 'HELD_BY_ME' : 'HELD',
-    holderName: c.hold?.umpire.displayName ?? null,
-    match: c.slots[0]?.match ? currentMatch(c.slots[0].match) : null,
-  }));
+  // The umpire's own court with nothing left to score (the match went to the desk, or there is
+  // none) is let go, so they pick a court again for every match, the same one or another.
+  const idle = courts.filter((c) => c.hold?.umpireId === umpireId && !c.slots[0]?.match);
+  if (idle.length > 0) {
+    await prisma.$transaction(async (tx) => {
+      for (const c of idle) {
+        const { count } = await tx.courtHold.deleteMany({ where: { courtId: c.id, umpireId } });
+        if (count > 0) await cancelOpenRequests(tx, c.id, umpireId);
+      }
+    });
+  }
+  const released = new Set(idle.map((c) => c.id));
+  return courts.map((c) => {
+    const hold = released.has(c.id) ? null : c.hold;
+    return {
+      id: c.id,
+      number: c.number,
+      name: c.name,
+      status: !hold ? 'FREE' : hold.umpireId === umpireId ? 'HELD_BY_ME' : 'HELD',
+      holderName: hold?.umpire.displayName ?? null,
+      match: c.slots[0]?.match ? currentMatch(c.slots[0].match) : null,
+    };
+  });
 }
 
 /** How long the holder has to answer a take-over request, from the server clock at request time. */
