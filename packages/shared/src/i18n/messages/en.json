@@ -1445,6 +1445,8 @@
         "sentRetirement": "{time} · {name} (umpire) · Retirement sent",
         "earlyWalkover": "Walkover: {name} wins. No points were played.",
         "earlyRetirement": "Retirement: {name} wins. The score so far is {score}.",
+        "sentDisqualified": "{time} · {name} (umpire) · Disqualification sent",
+        "earlyDisqualified": "Disqualification: {name} wins. The other side was disqualified by the Referee. The score so far is {score}.",
         "confirmEarly": "Confirm: {name} wins?",
         "sendBack": "Send back to court",
         "sendBackQuestion": "Send this match back to the court? The umpire can then score it again.",

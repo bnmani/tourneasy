@@ -513,6 +513,12 @@ export const nl: Record<string, string> = {
     'Versturen naar de tafel is niet gelukt. Probeer het opnieuw.',
   'Walkover sent to the desk': 'Walkover naar de tafel gestuurd',
   'Retirement sent to the desk': 'Opgave naar de tafel gestuurd',
+  'Disqualification sent to the desk': 'Diskwalificatie naar de tafel gestuurd',
+  'Walkover, retirement or disqualification': 'Walkover, opgave of diskwalificatie',
+  'The Referee disqualified the other side':
+    'De wedstrijdleider heeft de andere kant gediskwalificeerd',
+  'For misconduct or refusing to play on. The desk sees the reason.':
+    'Voor wangedrag of weigeren door te spelen. De tafel ziet de reden.',
   'Tap the side that serves first. You can change it until the first point is scored.':
     'Tik op de kant die eerst serveert. Je kunt dit wijzigen tot het eerste punt is gescoord.',
   'Start scoring': 'Begin met scoren',

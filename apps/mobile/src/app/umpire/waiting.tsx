@@ -25,7 +25,7 @@ export default function WaitingScreen() {
     courtNumber?: string;
     games?: string;
     /** Set for a walkover or retirement, with the side that wins. */
-    outcome?: 'WALKOVER' | 'RETIRED';
+    outcome?: 'WALKOVER' | 'RETIRED' | 'DISQUALIFIED';
     winner?: 'A' | 'B';
   }>();
   const sideName = useSideName(params.matchId ?? '');
@@ -41,7 +41,9 @@ export default function WaitingScreen() {
             ? t('Walkover sent to the desk')
             : params.outcome === 'RETIRED'
               ? t('Retirement sent to the desk')
-              : t('Scores sent to the desk')}
+              : params.outcome === 'DISQUALIFIED'
+                ? t('Disqualification sent to the desk')
+                : t('Scores sent to the desk')}
         </Text>
       </View>
       <UCard>

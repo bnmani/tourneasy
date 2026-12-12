@@ -542,6 +542,39 @@ describe('walkover and retirement', () => {
     expect(await screen.findByText(/this is a retirement/)).toBeTruthy();
   });
 
+  it('sends a disqualification when the Referee disqualified the other side', async () => {
+    mockParams = { matchId: M, matchNumber: '12' };
+    get.mockResolvedValue(serverState({ games: [[4, 2]], lastSeq: 6 }));
+    post.mockResolvedValue({
+      status: 'AWAITING_DESK',
+      outcome: 'DISQUALIFIED',
+      winner: 'A',
+      games: [[4, 2]],
+    });
+    renderScreen(<EarlyEndScreen />);
+    expect(await screen.findByText(/this is a retirement/)).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Side A wins'));
+    fireEvent.press(screen.getByLabelText('The Referee disqualified the other side'));
+    await waitFor(() => expect(sendDisabled()).toBe(false));
+    fireEvent.press(send());
+    await waitFor(() => expect(mockRouter.replace).toHaveBeenCalled());
+    expect(post).toHaveBeenCalledWith(
+      `/umpire/matches/${M}/early-end`,
+      { winner: 'A', reason: 'DISQUALIFIED' },
+      'sess',
+      expect.anything(),
+    );
+    expect(mockRouter.replace.mock.calls[0][0]).toMatchObject({
+      params: { outcome: 'DISQUALIFIED', winner: 'A' },
+    });
+  });
+
+  it('the waiting screen names a disqualification', async () => {
+    mockParams = { matchId: 'unnamed', outcome: 'DISQUALIFIED', winner: 'A', games: '[[4,2]]' };
+    renderScreen(<WaitingScreen />);
+    expect(screen.getByText('Disqualification sent to the desk')).toBeTruthy();
+  });
+
   it('waits until every point has reached the server', async () => {
     mockParams = { matchId: M };
     await enqueue(M, { id: 'p1', seq: 1, kind: 'POINT', side: 'A' });
