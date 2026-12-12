@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 
 import CourtsScreen from '@/app/umpire/courts';
 import FinishScreen from '@/app/umpire/finish';
+import MatchScreen from '@/app/umpire/match/[matchId]';
 import ScoringScreen from '@/app/umpire/scoring';
 import ServeScreen from '@/app/umpire/serve';
 import { apiGet, apiPost } from '@/lib/api';
@@ -289,6 +290,36 @@ describe('game and match over', () => {
     get.mockResolvedValue(serverState({ games: [[3, 1]], bestOf: 1 }));
     renderScreen(<ScoringScreen />);
     expect(await screen.findByText('Game 1 of 1')).toBeTruthy();
+  });
+});
+
+describe('match overview', () => {
+  it('shows the score so far, game by game', async () => {
+    mockParams = { matchId: M, matchNumber: '1', round: '1' };
+    get.mockResolvedValue(
+      serverState({
+        games: [
+          [21, 8],
+          [3, 1],
+        ],
+        lastSeq: 40,
+        umpireStartServer: 'A',
+      }),
+    );
+    renderScreen(<MatchScreen />);
+    expect(await screen.findByText('Continue scoring')).toBeTruthy();
+    expect(screen.getAllByText('21')).toHaveLength(1);
+    expect(screen.getByText('8')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('1')).toBeTruthy();
+  });
+
+  it('shows no scores before the first point', async () => {
+    mockParams = { matchId: M, matchNumber: '1', round: '1' };
+    get.mockResolvedValue(serverState({ games: [], lastSeq: 1, umpireStartServer: 'A' }));
+    renderScreen(<MatchScreen />);
+    expect(await screen.findByText('Continue scoring')).toBeTruthy();
+    expect(screen.queryByText('0')).toBeNull();
   });
 });
 
