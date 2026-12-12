@@ -334,6 +334,19 @@ describe('scoring events', () => {
     expect(await prisma.umpireEvent.count()).toBe(3);
   });
 
+  it('undoes the deciding point, and the match can go on', async () => {
+    const s = await started();
+    await postEvents(s.anna.id, s.match.id, [point('A', 1), point('A', 2), point('A', 3)]);
+    // the match is decided, but not yet with the desk
+    const undone = await postEvents(s.anna.id, s.match.id, [
+      { id: randomUUID(), seq: 4, kind: 'UNDO' as const },
+    ]);
+    expect(undone).toMatchObject({ applied: 1, matchOver: false });
+    expect(undone.rejected).toBeUndefined();
+    const more = await postEvents(s.anna.id, s.match.id, [point('B', 5)]);
+    expect(more).toMatchObject({ applied: 1, matchOver: false });
+  });
+
   it('only the holder of the court can post events', async () => {
     const s = await started();
     await expect(postEvents(s.bram.id, s.match.id, [point('A')])).rejects.toMatchObject({

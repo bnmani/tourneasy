@@ -22,8 +22,9 @@ export type ApplyResult = {
  *
  * Replay contract: the caller replays the full stored event log from `[]` on every call. An
  * undo can only remove points present in `events`, so it cannot reach points already in
- * `current`; with no such point it is rejected as `nothingToUndo`. Undo is also rejected once
- * the match is finished. The rally winner serves next; `initialServing` is the server before
+ * `current`; with no such point it is rejected as `nothingToUndo`. A decided match can still be
+ * undone: nothing is final until the umpire sends it to the desk, and the server refuses every
+ * event after that. The rally winner serves next; `initialServing` is the server before
  * the first point and defaults to 'A' only when omitted. `event.id` is not used for
  * deduplication; that is the caller's job. Processing stops at the first rejected event.
  */
@@ -56,7 +57,6 @@ export function applyEvents(
       scored.push(event.side);
     } else {
       if (event.side) return state('undoHasSide');
-      if (isFinished()) return state('matchFinished');
       const side = scored.pop();
       const game = games[games.length - 1];
       if (!side || !game) return state('nothingToUndo');
