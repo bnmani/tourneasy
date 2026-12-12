@@ -340,7 +340,12 @@ export async function finishMatch(
   });
 }
 
-export type EarlyEnd = { outcome: 'WALKOVER' | 'RETIRED'; winner: 'A' | 'B' };
+/**
+ * How a match ended early. A disqualification is the Referee's decision after misconduct; it is
+ * kept in the audit log with the umpire's report, and is stored as a retirement (or a walkover when
+ * no point was played) once the desk confirms it.
+ */
+export type EarlyEnd = { outcome: 'WALKOVER' | 'RETIRED' | 'DISQUALIFIED'; winner: 'A' | 'B' };
 
 const EARLY_ACTION = 'match.umpireEarlyEnd';
 const EARLY_REJECT_ACTION = 'match.umpireEarlyEndReject';
@@ -369,12 +374,14 @@ async function pendingEarlyEnd(db: Tx | typeof prisma, matchId: string) {
 /**
  * A side cannot play (walkover) or cannot go on (retirement): the umpire names the winner and
  * the desk confirms, like a score. Which of the two it is follows from whether a point was
- * played. Sending the same winner again changes nothing.
+ * played, unless the umpire reports a disqualification. Sending the same winner again changes
+ * nothing.
  */
 export async function endMatchEarly(
   umpireId: string,
   matchId: string,
   winner: 'A' | 'B',
+  reason?: 'DISQUALIFIED',
 ): Promise<EarlyEnd & { status: 'AWAITING_DESK'; games: Game[] }> {
   if (winner !== 'A' && winner !== 'B') throw new AppError('validation');
   return transaction(async (tx) => {
@@ -389,7 +396,8 @@ export async function endMatchEarly(
     const { games } = applyEvents([], log, rules, match.umpireStartServer ?? 'A');
     // A decided score is finished the normal way.
     if (checkMatchScore(games, rules).ok) throw new AppError('statusTransition');
-    const outcome = games.length ? 'RETIRED' : 'WALKOVER';
+    const outcome =
+      reason === 'DISQUALIFIED' ? 'DISQUALIFIED' : games.length ? 'RETIRED' : 'WALKOVER';
     const version = await bumpVersion(tx, matchId, match.version, { status: 'AWAITING_DESK' });
     const umpire = await activeUmpire(umpireId, tx);
     await writeAudit(tx, {
@@ -547,7 +555,8 @@ export async function confirmMatchResult(
   // Only the version the desk was shown can be confirmed (recordResult checks it again).
   if (version !== desk.match.version) throw new AppError('resultConflict');
   const early = await pendingEarlyEnd(prisma, matchId);
-  if (early?.outcome === 'WALKOVER') {
+  // A disqualification is stored like a retirement, or like a walkover when nothing was played.
+  if (early?.outcome === 'WALKOVER' || (early?.outcome === 'DISQUALIFIED' && !early.games.length)) {
     await recordWalkover(actor, matchId, { winner: early.winner }, meta);
   } else if (early) {
     await recordRetirement(actor, matchId, { winner: early.winner, games: early.games }, meta);

@@ -428,7 +428,7 @@ const standingSelect = {
   stage: true,
   name: true,
   groupNumber: true,
-  event: { select: { bestOf: true, pointsToWin: true } },
+  event: { select: { bestOf: true, pointsToWin: true, pointsCap: true } },
   entries: { orderBy: { position: 'asc' }, select: { id: true, registrationId: true, seed: true } },
   matches: {
     select: {
@@ -454,6 +454,7 @@ export function drawStandings(draw: StandingDraw): Standing[] {
       winner: m.winnerEntryId,
       games: m.sets.map((s) => [s.scoreA, s.scoreB] as Game),
       walkover: m.status === 'WALKOVER',
+      early: m.status === 'RETIRED',
     }));
   return standings(real, results, draw.event);
 }

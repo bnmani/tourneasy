@@ -75,7 +75,9 @@ export async function UmpireReview({
                     ? 'umpire.sentFinal'
                     : early.outcome === 'WALKOVER'
                       ? 'umpire.sentWalkover'
-                      : 'umpire.sentRetirement',
+                      : early.outcome === 'DISQUALIFIED'
+                        ? 'umpire.sentDisqualified'
+                        : 'umpire.sentRetirement',
                   { time, name: entry.by },
                 )
               : entry.kind === 'correct'
@@ -109,7 +111,9 @@ export async function UmpireReview({
         <p className="rounded-md border-2 p-2 font-semibold">
           {early.outcome === 'WALKOVER'
             ? t('umpire.earlyWalkover', { name })
-            : t('umpire.earlyRetirement', { name, score: scoreText(review.umpire.games) })}
+            : early.outcome === 'DISQUALIFIED'
+              ? t('umpire.earlyDisqualified', { name, score: scoreText(review.umpire.games) })
+              : t('umpire.earlyRetirement', { name, score: scoreText(review.umpire.games) })}
         </p>
         {log}
         <div className="flex flex-wrap justify-end gap-2">
