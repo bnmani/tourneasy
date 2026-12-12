@@ -238,7 +238,8 @@ describe('matches', () => {
       'serving',
       'version',
     ]);
-    expect(body).toMatchObject({ gameOver: false, matchOver: false });
+    // This event is best of 1 to 3 points, so three points decide the match.
+    expect(body).toMatchObject({ bestOf: 1, gameOver: false, matchOver: true });
     expect(body.applied).toBe(3);
     expect(body.lastSeq).toBe(3);
     const fin = await finish(req('/f', { ...as(s.anna) }), m(s.match.id));
