@@ -8,8 +8,19 @@ import { firstParam, pageLocale, type SearchParams } from '@/lib/page';
 import { requirePortal } from '@/server/auth/web';
 import { isAppError } from '@/server/lib/errors';
 import { getTournament } from '@/server/services/tournament-service';
-import { listUmpires } from '@/server/services/umpire-admin';
+import { listUmpires, listUmpiredMatches, type UmpiredMatch } from '@/server/services/umpire-admin';
 import { revokeUmpireAction } from './actions';
+
+const STATUS_KEYS = {
+  IN_PROGRESS: 'matchStatus_IN_PROGRESS',
+  AWAITING_DESK: 'matchStatus_AWAITING_DESK',
+  COMPLETED: 'matchStatus_COMPLETED',
+  WALKOVER: 'matchStatus_WALKOVER',
+  RETIRED: 'matchStatus_RETIRED',
+  DISQUALIFIED: 'matchStatus_DISQUALIFIED',
+} as const;
+const statusKey = (status: string) =>
+  status in STATUS_KEYS ? STATUS_KEYS[status as keyof typeof STATUS_KEYS] : null;
 
 type Props = { params: Promise<{ locale: string; id: string }>; searchParams: SearchParams };
 
@@ -30,6 +41,7 @@ export default async function UmpiresPage({ params, searchParams }: Props) {
   });
   if (!tournament) notFound();
   const umpires = await listUmpires(actor, id);
+  const umpired = await listUmpiredMatches(actor, id, locale);
   const t = await getTranslations('Admin.umpires');
   const format = await getFormatter();
 
@@ -64,6 +76,7 @@ export default async function UmpiresPage({ params, searchParams }: Props) {
                     {u.hasDevice && <> · {t('linked')}</>}
                   </span>
                 </div>
+                <UmpiredMatches matches={umpired.get(u.id) ?? []} />
                 {u.status !== 'revoked' && (
                   <div className="flex flex-wrap items-start gap-2">
                     <ResetUmpireForm
@@ -85,5 +98,36 @@ export default async function UmpiresPage({ params, searchParams }: Props) {
         )}
       </section>
     </>
+  );
+}
+
+/** How many matches an umpire did; click to see which. */
+async function UmpiredMatches({ matches }: { matches: UmpiredMatch[] }) {
+  const t = await getTranslations('Admin.umpires');
+  if (matches.length === 0) {
+    return <p className="text-sm text-muted-foreground">{t('matchesNone')}</p>;
+  }
+  return (
+    <details className="text-sm">
+      <summary className="cursor-pointer font-medium">
+        {t('matchesDone', { count: matches.length })}
+      </summary>
+      <ul className="mt-2 space-y-1">
+        {matches.map((m) => (
+          <li key={m.id} className="flex flex-wrap gap-x-2">
+            <span className="font-medium">#{m.matchNumber}</span>
+            <span className="text-muted-foreground">
+              {m.event} · {t('round', { round: m.round })}
+            </span>
+            <span>
+              {m.sideA ?? '—'} – {m.sideB ?? '—'}
+            </span>
+            <span className="text-muted-foreground">
+              ({statusKey(m.status) ? t(statusKey(m.status)!) : m.status})
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }

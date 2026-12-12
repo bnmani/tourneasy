@@ -1586,7 +1586,16 @@
       "pin": "Pincode",
       "qrAlt": "QR-code om in te loggen als {name}",
       "qrLink": "Inloglink",
-      "hide": "Verbergen"
+      "hide": "Verbergen",
+      "matchesDone": "{count, plural, one {# wedstrijd} other {# wedstrijden}} gefloten",
+      "matchesNone": "Nog geen wedstrijden gefloten.",
+      "round": "ronde {round}",
+      "matchStatus_IN_PROGRESS": "bezig",
+      "matchStatus_AWAITING_DESK": "wacht op de wedstrijdtafel",
+      "matchStatus_COMPLETED": "afgerond",
+      "matchStatus_WALKOVER": "walk-over",
+      "matchStatus_RETIRED": "opgave",
+      "matchStatus_DISQUALIFIED": "gediskwalificeerd"
     },
     "news": {
       "title": "Nieuws",

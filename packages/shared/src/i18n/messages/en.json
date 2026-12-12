@@ -1586,7 +1586,16 @@
       "pin": "PIN",
       "qrAlt": "QR code to sign in as {name}",
       "qrLink": "Sign-in link",
-      "hide": "Hide"
+      "hide": "Hide",
+      "matchesDone": "{count, plural, one {# match} other {# matches}} umpired",
+      "matchesNone": "No matches umpired yet.",
+      "round": "round {round}",
+      "matchStatus_IN_PROGRESS": "being played",
+      "matchStatus_AWAITING_DESK": "waiting for the desk",
+      "matchStatus_COMPLETED": "finished",
+      "matchStatus_WALKOVER": "walkover",
+      "matchStatus_RETIRED": "retired",
+      "matchStatus_DISQUALIFIED": "disqualified"
     },
     "news": {
       "title": "News",
