@@ -100,15 +100,32 @@ export default function MatchScreen() {
             </UText>
           </View>
         </View>
-        <UText bold size={16}>
-          {sideName('A')}
-        </UText>
-        <UText muted size={12}>
-          {t('vs')}
-        </UText>
-        <UText bold size={16}>
-          {sideName('B')}
-        </UText>
+        {(['A', 'B'] as const).map((side, i) => (
+          <View key={side}>
+            {i === 1 ? (
+              <UText muted size={12}>
+                {t('vs')}
+              </UText>
+            ) : null}
+            <View style={styles.sideRow}>
+              <View style={styles.info}>
+                <UText bold size={16}>
+                  {sideName(side)}
+                </UText>
+              </View>
+              {/* The score so far, one number per game, so a returning umpire sees where it is. */}
+              {(state?.games ?? []).map((game, n) => (
+                <UText
+                  key={n}
+                  bold={game[side === 'A' ? 0 : 1] > game[side === 'A' ? 1 : 0]}
+                  size={18}
+                >
+                  {`${game[side === 'A' ? 0 : 1]}`}
+                </UText>
+              ))}
+            </View>
+          </View>
+        ))}
       </UCard>
       {waitingForDesk ? (
         <UNotice>
@@ -148,5 +165,6 @@ export default function MatchScreen() {
 const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   info: { flex: 1, gap: 3 },
+  sideRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
   actions: { marginTop: 'auto', gap: 12 },
 });
