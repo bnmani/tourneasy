@@ -42,11 +42,18 @@ jest.mock('expo-router', () => ({
   },
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
-  useFocusEffect: (effect: () => void) => {
+  useFocusEffect: (effect: () => void | (() => void)) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => {
-      mockRefocus = effect;
-      return effect();
+      // Like the real router, stop the previous run of the effect before running it again.
+      let cleanup = effect();
+      mockRefocus = () => {
+        if (typeof cleanup === 'function') cleanup();
+        cleanup = effect();
+      };
+      return () => {
+        if (typeof cleanup === 'function') cleanup();
+      };
     }, [effect]);
   },
 }));
