@@ -1,6 +1,7 @@
 import type { AppLocale } from '@tourneasy/shared/i18n';
 import { formatTime } from '@tourneasy/shared';
 import { getTranslations } from 'next-intl/server';
+import { matchScores } from '@/lib/match-scores';
 import { cn } from '@/lib/utils';
 import type { ScheduleItem } from '@/server/services/schedule-service';
 
@@ -21,6 +22,7 @@ export async function MatchLine({
   children?: React.ReactNode;
 }) {
   const t = await getTranslations('Matches');
+  const scores = matchScores(item);
   const side = (name: string | null, entryId: string | null, scores: number[]) => (
     <div
       className={cn(
@@ -71,17 +73,9 @@ export async function MatchLine({
           </span>
         )}
       </header>
-      {side(
-        item.a,
-        item.aEntryId,
-        item.sets.map((s) => s.scoreA),
-      )}
+      {side(item.a, item.aEntryId, scores.a)}
       <p className="-my-0.5 text-xs leading-none text-muted-foreground">{t('vs')}</p>
-      {side(
-        item.b,
-        item.bEntryId,
-        item.sets.map((s) => s.scoreB),
-      )}
+      {side(item.b, item.bEntryId, scores.b)}
       {children}
     </article>
   );
