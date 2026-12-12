@@ -537,6 +537,29 @@ describe('returning to the court list', () => {
   });
 });
 
+describe('court list refreshes by itself', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('shows a match the desk puts on a court without leaving the screen', async () => {
+    const court = (match: object | null) => ({
+      courts: [{ id: 'c', number: 3, name: null, status: 'FREE', holderName: null, match }],
+    });
+    get.mockResolvedValue(court(null));
+    jest.useFakeTimers();
+    renderScreen(<CourtsScreen />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(100);
+    });
+    expect(screen.getByText('Waiting for the desk')).toBeTruthy();
+
+    get.mockResolvedValue(court({ id: 'm9', status: 'CALLED', round: 1, matchNumber: 9 }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.getByText('Match #9')).toBeTruthy();
+  });
+});
+
 describe('walkover and retirement', () => {
   const EarlyEndScreen = require('@/app/umpire/early-end').default;
   const MatchScreen = require('@/app/umpire/match/[matchId]').default;
