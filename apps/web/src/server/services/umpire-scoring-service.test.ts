@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { prisma } from '@tourneasy/db';
+import { prisma, Role } from '@tourneasy/db';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetDatabase } from '@/test/db';
+import { createPlayer, meta, resetDatabase } from '@/test/db';
+import { actorFromWebToken, createWebSession } from './session-service';
+import { listUmpiredMatches } from './umpire-admin';
 import { claimCourt, listCourts, releaseCourt } from './umpire-court-service';
 import {
   endMatchEarly,
@@ -537,5 +539,36 @@ describe('event ids belong to one match', () => {
       applied: 0,
       duplicates: 1,
     });
+  });
+});
+
+describe('matches an umpire did', () => {
+  async function admin() {
+    const p = await createPlayer();
+    await prisma.userRole.create({ data: { userId: p.userId, role: Role.ADMIN } });
+    return (await actorFromWebToken((await createWebSession(p.userId, meta, true)).token))!;
+  }
+
+  it('lists the matches an umpire scored, and not those of another umpire', async () => {
+    const s = await started();
+    await postEvents(s.anna.id, s.match.id, [point('A'), point('B')]);
+    const list = await listUmpiredMatches(await admin(), s.tournament.id, 'en');
+    expect(list.get(s.anna.id)?.map((m) => m.id)).toEqual([s.match.id]);
+    expect(list.get(s.bram.id)).toBeUndefined();
+  });
+
+  it('counts a walkover, which has no points', async () => {
+    const s = await started();
+    await endMatchEarly(s.anna.id, s.match.id, 'A');
+    const list = await listUmpiredMatches(await admin(), s.tournament.id, 'en');
+    expect(list.get(s.anna.id)).toMatchObject([{ id: s.match.id, status: 'AWAITING_DESK' }]);
+  });
+
+  it('counts a match once, however many points', async () => {
+    const s = await started();
+    await postEvents(s.anna.id, s.match.id, [point('A'), point('B')]);
+    await endMatchEarly(s.anna.id, s.match.id, 'A');
+    const list = await listUmpiredMatches(await admin(), s.tournament.id, 'en');
+    expect(list.get(s.anna.id)).toHaveLength(1);
   });
 });
