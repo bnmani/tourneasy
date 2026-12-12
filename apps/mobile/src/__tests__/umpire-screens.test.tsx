@@ -42,11 +42,18 @@ jest.mock('expo-router', () => ({
   },
   useRouter: () => mockRouter,
   useLocalSearchParams: () => mockParams,
-  useFocusEffect: (effect: () => void) => {
+  useFocusEffect: (effect: () => void | (() => void)) => {
     const { useEffect } = jest.requireActual('react');
     useEffect(() => {
-      mockRefocus = effect;
-      return effect();
+      // Like the real router, stop the previous run of the effect before running it again.
+      let cleanup = effect();
+      mockRefocus = () => {
+        if (typeof cleanup === 'function') cleanup();
+        cleanup = effect();
+      };
+      return () => {
+        if (typeof cleanup === 'function') cleanup();
+      };
     }, [effect]);
   },
 }));
@@ -534,6 +541,29 @@ describe('returning to the court list', () => {
     get.mockResolvedValue(court(7));
     act(() => mockRefocus());
     expect(await screen.findByText('7')).toBeTruthy();
+  });
+});
+
+describe('court list refreshes by itself', () => {
+  afterEach(() => jest.useRealTimers());
+
+  it('shows a match the desk puts on a court without leaving the screen', async () => {
+    const court = (match: object | null) => ({
+      courts: [{ id: 'c', number: 3, name: null, status: 'FREE', holderName: null, match }],
+    });
+    get.mockResolvedValue(court(null));
+    jest.useFakeTimers();
+    renderScreen(<CourtsScreen />);
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(100);
+    });
+    expect(screen.getByText('Waiting for the desk')).toBeTruthy();
+
+    get.mockResolvedValue(court({ id: 'm9', status: 'CALLED', round: 1, matchNumber: 9 }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(5000);
+    });
+    expect(screen.getByText('Match #9')).toBeTruthy();
   });
 });
 

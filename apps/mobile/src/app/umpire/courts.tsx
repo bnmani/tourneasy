@@ -24,6 +24,8 @@ import {
 } from '@/lib/umpire-api';
 import { useUmpire } from '@/lib/umpire-session';
 
+const POLL_MS = 5000;
+
 function matchParams(court: CourtItem) {
   const m = court.match!;
   return {
@@ -48,23 +50,29 @@ export default function CourtsScreen() {
   const load = useCallback(() => setReloads((n) => n + 1), []);
 
   // On focus: the umpire comes back here from a match, and the courts have moved on.
+  // While the screen stays open, look again every few seconds: the desk puts
+  // matches on courts while the umpire is standing here.
   useFocusEffect(
     useCallback(() => {
       if (!token) return;
       let current = true;
-      fetchCourts(token)
-        .then((list) => {
-          if (!current) return;
-          setCourts(list);
-          setMessage(null);
-        })
-        .catch((e: unknown) => {
-          if (!current) return;
-          if (isUnauthorized(e)) toSignIn();
-          else setMessage(t('Could not load the courts. Check your connection.'));
-        });
+      const refresh = () =>
+        fetchCourts(token)
+          .then((list) => {
+            if (!current) return;
+            setCourts(list);
+            setMessage(null);
+          })
+          .catch((e: unknown) => {
+            if (!current) return;
+            if (isUnauthorized(e)) toSignIn();
+            else setMessage(t('Could not load the courts. Check your connection.'));
+          });
+      void refresh();
+      const timer = setInterval(() => void refresh(), POLL_MS);
       return () => {
         current = false;
+        clearInterval(timer);
       };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [token, toSignIn, t, reloads]),
