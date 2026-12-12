@@ -53,7 +53,10 @@ export default function ScoringScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId, token, reloads]);
 
-  const games = sync.score?.games ?? [];
+  const played = sync.score?.games ?? [];
+  const gameOver = sync.score?.gameOver === true;
+  // A decided game moves on at once: the card gets the next game at 0-0, and the winner serves.
+  const games = gameOver ? [...played, [0, 0] as [number, number]] : played;
   const serving = sync.score?.serving ?? null;
   const ready = sync.score !== null;
 
@@ -73,7 +76,6 @@ export default function ScoringScreen() {
   const finishDisabled = !sync.loaded || !sync.finishable || sync.waiting > 0;
   const current = games[games.length - 1] ?? [0, 0];
   const gameNumber = Math.max(games.length, 1);
-  const gameOver = sync.score?.gameOver === true;
   const matchOver = sync.score?.matchOver === true;
   const bestOf = sync.score?.bestOf ?? 3;
   const needsServer = sync.loaded && !ready;
@@ -125,9 +127,10 @@ export default function ScoringScreen() {
       {gameOver ? (
         <UNotice>
           <UText>
-            {t('Game {number} is over. Tap a point to start game {next}.', {
-              number: gameNumber,
-              next: gameNumber + 1,
+            {t('Game {number} won {score}. Game {next} is ready.', {
+              number: played.length,
+              score: `${Math.max(...played[played.length - 1])}–${Math.min(...played[played.length - 1])}`,
+              next: games.length,
             })}
           </UText>
         </UNotice>

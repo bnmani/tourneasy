@@ -227,15 +227,29 @@ describe('server-driven score', () => {
 });
 
 describe('game and match over', () => {
-  it('says a finished game is over and that the next point starts the next game', async () => {
+  it('moves to the next game by itself, with the winner serving', async () => {
     mockParams = { matchId: M };
     get.mockResolvedValue(
-      serverState({ games: [[21, 8]], bestOf: 3, gameOver: true, matchOver: false }),
+      serverState({ games: [[21, 8]], serving: 'A', bestOf: 3, gameOver: true, matchOver: false }),
     );
     renderScreen(<ScoringScreen />);
-    expect(await screen.findByText('Game 1 is over. Tap a point to start game 2.')).toBeTruthy();
-    expect(screen.getByText('Game 1 of 3')).toBeTruthy();
+    expect(await screen.findByText('Game 1 won 21–8. Game 2 is ready.')).toBeTruthy();
+    expect(screen.getByText('Game 2 of 3')).toBeTruthy();
+    // Game 1 stays on the card and game 2 starts at 0-0.
+    expect(screen.getByText('21')).toBeTruthy();
+    expect(screen.getByText('8')).toBeTruthy();
+    expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(4);
+    expect(screen.getByText('● serving')).toBeTruthy();
     expect(screen.getByLabelText('Point for side A').props.accessibilityState.disabled).toBe(false);
+  });
+
+  it('puts the winning score first when side B won the game', async () => {
+    mockParams = { matchId: M };
+    get.mockResolvedValue(
+      serverState({ games: [[9, 21]], serving: 'B', bestOf: 3, gameOver: true }),
+    );
+    renderScreen(<ScoringScreen />);
+    expect(await screen.findByText('Game 1 won 21–9. Game 2 is ready.')).toBeTruthy();
   });
 
   it('says nothing about a game being over while it is still being played', async () => {
@@ -243,7 +257,7 @@ describe('game and match over', () => {
     get.mockResolvedValue(serverState({ games: [[20, 8]], bestOf: 3 }));
     renderScreen(<ScoringScreen />);
     await screen.findByText('Game 1 of 3');
-    expect(screen.queryByText(/is over/)).toBeNull();
+    expect(screen.queryByText(/is ready/)).toBeNull();
     expect(screen.queryByText(/match is decided/)).toBeNull();
   });
 
@@ -263,7 +277,7 @@ describe('game and match over', () => {
     expect(
       await screen.findByText('The match is decided. Tap Finish match to send the score.'),
     ).toBeTruthy();
-    expect(screen.queryByText(/is over/)).toBeNull();
+    expect(screen.queryByText(/is ready/)).toBeNull();
     expect(screen.getByLabelText('Point for side A').props.accessibilityState.disabled).toBe(true);
     expect(screen.getByLabelText('Point for side B').props.accessibilityState.disabled).toBe(true);
   });

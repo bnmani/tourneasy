@@ -519,8 +519,8 @@ export const nl: Record<string, string> = {
   'Back to court list': 'Terug naar de banenlijst',
   serving: 'serveert',
   'Game {number} of {total}': 'Game {number} van {total}',
-  'Game {number} is over. Tap a point to start game {next}.':
-    'Game {number} is afgelopen. Tik op een punt om game {next} te starten.',
+  'Game {number} won {score}. Game {next} is ready.':
+    'Game {number} gewonnen met {score}. Game {next} staat klaar.',
   'The match is decided. Tap Finish match to send the score.':
     'De wedstrijd is beslist. Tik op Wedstrijd afronden om de score door te sturen.',
   Offline: 'Offline',
