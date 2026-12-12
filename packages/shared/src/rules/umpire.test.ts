@@ -92,14 +92,32 @@ describe('applyEvents', () => {
     expect(applyEvents([], [point('A')], rules, 'B').serving).toBe('A');
   });
 
-  it('rejects an undo once the match is finished', () => {
+  // The match is decided at the last point, but nothing is final until it is sent to the desk, so
+  // a wrong last tap must be undoable.
+  it('undoes the last point of a decided match, which is then open again', () => {
     const r = applyEvents([], [...points('A', 42), undo()], rules);
-    expect(r.rejected).toBeTruthy();
-    expect(r.finished).toBe(true);
+    expect(r.rejected).toBeUndefined();
+    expect(r.finished).toBe(false);
     expect(r.games).toEqual([
       [21, 0],
-      [21, 0],
+      [20, 0],
     ]);
+  });
+
+  it('undoes the 21st point of a third game', () => {
+    const third = [...points('A', 21), ...points('B', 21), ...points('A', 20), point('A')];
+    const decided = applyEvents([], third, rules);
+    expect(decided.finished).toBe(true);
+    const r = applyEvents([], [...third, undo()], rules);
+    expect(r.rejected).toBeUndefined();
+    expect(r.finished).toBe(false);
+    expect(r.games).toEqual([
+      [21, 0],
+      [0, 21],
+      [20, 0],
+    ]);
+    // and the match carries on from there
+    expect(applyEvents([], [...third, undo(), point('B')], rules).games[2]).toEqual([20, 1]);
   });
 
   it('rejects a point without a side and an undo with a side', () => {
