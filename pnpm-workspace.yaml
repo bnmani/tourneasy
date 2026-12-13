@@ -18,10 +18,16 @@ overrides:
   '@typescript-eslint/typescript-estree>minimatch': '>=11.0.1'
   # Dependabot #18 (GHSA-g3hv-75wg-m249): minimatch >=7 <11.0.1 is vulnerable. Dev/build tooling only
   # (Expo CLI, Jest, ESLint). Range-scoped so the old minimatch 3.x used by eslint is left alone.
-  'minimatch@>=7.0.0 <11.0.1': '>=11.0.1'
+  'minimatch@>=7.0.0 <11.0.10': '>=11.0.10'
   # Dependabot #17 (GHSA-3g3m-2fjr-6pw4): glob >=9 <=14.0.1 is vulnerable. Range-scoped so glob 7.x
   # (used by istanbul/jest) is not forced onto the new major.
   'glob@>=9.0.0 <14.0.2': '>=14.0.2'
+  # Dependabot #22/#23/#24 (GHSA-ghv9-86vm-4v8m and related): cross-spawn 7.0.x/7.1.0 command and argument
+  # injection on Windows. Pulled in by Expo's build tools (dev/build only, never in the app or the site).
+  'cross-spawn@>=7.0.0 <7.1.1': '^7.1.1'
+  # Dependabot #20 (GHSA-w73w-hhm4-q25p): node-forge <=1.4.3.
+  'node-forge@<1.4.4': '>=1.4.4'
+  # Dependabot #19 (GHSA-3924-r96c-gp9w): minimatch 11.0.6 to 11.0.9, so the line above now asks for >=11.0.10.
 
 # Dependencies allowed to run install scripts (pnpm 11).
 allowBuilds:
