@@ -33,7 +33,7 @@
     "prisma": "^6.1.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.75.0",
     "vitest": "^4.1.12"
   }
 }
