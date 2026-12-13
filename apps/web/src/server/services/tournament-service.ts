@@ -33,6 +33,7 @@ import {
 } from './permissions';
 import { assertPackageToOpen } from './pricing-service';
 import type { Actor } from './session-service';
+import { syncUmpireExpiry } from './umpire-service';
 import { createVenue } from './venue-service';
 
 // ── Queries ────────────────────────────────────────────────────────────────────────
@@ -255,6 +256,8 @@ export async function updateTournament(
     // Only admins change the tournament type; organisers manage the details.
     data: { ...toData(data), ...(isAdmin(actor) ? { type: data.type } : {}) },
   });
+  // A new end date moves the sign-in expiry of the tournament's umpires with it.
+  if (tournament.endsOn.getTime() !== before.endsOn.getTime()) await syncUmpireExpiry(id);
   // Online payment off: nobody can pay a held place any more, so it's theirs.
   if (!tournament.onlinePayment) {
     await prisma.registration.updateMany({
