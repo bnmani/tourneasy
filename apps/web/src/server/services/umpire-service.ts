@@ -213,6 +213,19 @@ export async function revokeUmpire(
   });
 }
 
+/** After a tournament's end date changes: umpires still active last until the end of that day. */
+export async function syncUmpireExpiry(tournamentId: string): Promise<void> {
+  const tournament = await prisma.tournament.findUnique({
+    where: { id: tournamentId },
+    select: { endsOn: true },
+  });
+  if (!tournament) return;
+  await prisma.umpire.updateMany({
+    where: { tournamentId, revokedAt: null },
+    data: { expiresAt: endOfDay(tournament.endsOn) },
+  });
+}
+
 /** New PIN and QR for a lost or stolen phone: the old ones stop working and the device is freed. */
 export async function resetUmpireAccess(
   actor: Actor | null,
@@ -222,11 +235,17 @@ export async function resetUmpireAccess(
   secret();
   const umpire = await manageable(actor, umpireId);
   if (umpire.revokedAt) throw new AppError('notFound');
+  const tournament = await prisma.tournament.findUniqueOrThrow({
+    where: { id: umpire.tournamentId },
+    select: { endsOn: true },
+  });
   const { qrToken, qrTokenHash } = credentials();
   const pin = await withFreshPin(async (pin, pinHash) => {
     await prisma.umpire.update({
       where: { id: umpire.id },
-      data: { pinHash, qrTokenHash, deviceId: null },
+      // The expiry follows the tournament's end date as it is now, so a tournament that
+      // was made a day longer does not leave this umpire locked out.
+      data: { pinHash, qrTokenHash, deviceId: null, expiresAt: endOfDay(tournament.endsOn) },
     });
     return pin;
   });

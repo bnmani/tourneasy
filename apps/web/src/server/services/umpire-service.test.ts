@@ -9,6 +9,7 @@ import {
   resetUmpireAccess,
   revokeUmpire,
   signInUmpire,
+  syncUmpireExpiry,
   verifyUmpireSession,
 } from './umpire-service';
 
@@ -232,6 +233,35 @@ describe('umpire profiles and sign-in', () => {
     expect(winter.row.expiresAt.toISOString()).toBe('2027-03-13T23:00:00.000Z');
     const summer = await setup('2027-07-10');
     expect(summer.row.expiresAt.toISOString()).toBe('2027-07-10T22:00:00.000Z');
+  });
+
+  it("reset moves the expiry to the tournament's current end date", async () => {
+    const { created, row, admin, t } = await setup('2027-03-12');
+    await prisma.tournament.update({
+      where: { id: t.id },
+      data: { endsOn: new Date('2027-03-13') },
+    });
+    const fresh = await resetUmpireAccess(admin, row.id, meta);
+    const after = await prisma.umpire.findUniqueOrThrow({ where: { id: row.id } });
+    expect(after.expiresAt.toISOString()).toBe('2027-03-13T23:00:00.000Z');
+    expect(created.pin).not.toBe(fresh.pin);
+  });
+
+  it('a new tournament end date moves the expiry of umpires still active, not ended ones', async () => {
+    const { admin, t, row } = await setup('2027-03-12');
+    await createUmpire(admin, { tournamentId: t.id, displayName: 'Bram' }, meta);
+    const ended = await prisma.umpire.findFirstOrThrow({ where: { displayName: 'Bram' } });
+    await revokeUmpire(admin, ended.id, meta);
+    const endedBefore = await prisma.umpire.findUniqueOrThrow({ where: { id: ended.id } });
+    await prisma.tournament.update({
+      where: { id: t.id },
+      data: { endsOn: new Date('2027-03-13') },
+    });
+    await syncUmpireExpiry(t.id);
+    const active = await prisma.umpire.findUniqueOrThrow({ where: { id: row.id } });
+    expect(active.expiresAt.toISOString()).toBe('2027-03-13T23:00:00.000Z');
+    const endedAfter = await prisma.umpire.findUniqueOrThrow({ where: { id: ended.id } });
+    expect(endedAfter.expiresAt).toEqual(endedBefore.expiresAt);
   });
 
   it('a session ends at the end of the day it started, even if the profile lasts longer', async () => {
