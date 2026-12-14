@@ -59,7 +59,7 @@ export function SmartHeader({
         scrolled && 'shadow-[0_8px_24px_-16px_rgb(0_0_0/0.45)]',
       )}
     >
-      <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4">
+      <div className="mx-auto flex min-h-16 max-w-6xl items-center gap-3 px-4 py-2">
         {children}
         <button
           type="button"
