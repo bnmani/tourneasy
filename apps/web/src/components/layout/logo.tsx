@@ -2,20 +2,20 @@ import { cn } from '@/lib/utils';
 import { TestBadge } from './test-site';
 
 /**
- * The Tourneasy mark: the infinity loop with the shuttlecock, as a wide tile in the active
- * theme's badge colour (--logo-bg).
+ * The Tourneasy mark: the blue ribbon "W" with the shuttlecock, on a white tile so its colours
+ * read the same on every theme and on the dark footer band.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
       className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-lg bg-[var(--logo-bg)] px-2.5 py-1.5',
+        'inline-flex shrink-0 items-center justify-center rounded-lg bg-white px-2.5 py-1.5',
         className,
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/images/logo-mark.png" alt="" className="relative -top-1 h-11 w-auto" />
+      <img src="/images/logo-mark.png" alt="" className="h-11 w-auto" />
     </span>
   );
 }

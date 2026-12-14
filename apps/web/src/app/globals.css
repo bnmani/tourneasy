@@ -28,7 +28,6 @@
   --card: #ffffff;
   --card-foreground: #0f1e33;
   --primary: #2e4a67;
-  --logo-bg: #024950;
   --primary-foreground: #ffffff;
   --secondary: #e9e2d6;
   --secondary-foreground: #0f1e33;
@@ -65,7 +64,6 @@
   --card: #ffffff;
   --card-foreground: #003135;
   --primary: #024950;
-  --logo-bg: #024950;
   --primary-foreground: #ffffff;
   --secondary: #e1f2f5;
   --secondary-foreground: #003135;
@@ -102,7 +100,6 @@
   --card: #ffffff;
   --card-foreground: #112d32;
   --primary: #254e58;
-  --logo-bg: #024950;
   --primary-foreground: #ffffff;
   --secondary: #e3efee;
   --secondary-foreground: #112d32;
@@ -140,7 +137,6 @@
   --card: #36423d;
   --card-foreground: #e8f3f0;
   --primary: #ffcb9a;
-  --logo-bg: #024950;
   --primary-foreground: #2c3531;
   --secondary: #3b4843;
   --secondary-foreground: #e8f3f0;
@@ -179,7 +175,6 @@
   --card: #1b2b47;
   --card-foreground: #f4f6f0;
   --primary: #c8f135;
-  --logo-bg: #024950;
   --primary-foreground: #0e1a2e;
   --secondary: #24375a;
   --secondary-foreground: #f4f6f0;
@@ -216,7 +211,6 @@
   --card: #d2cec6;
   --card-foreground: #000000;
   --primary: #594235;
-  --logo-bg: #024950;
   --primary-foreground: #ffffff;
   --secondary: #ede0d0;
   --secondary-foreground: #000000;
@@ -260,7 +254,6 @@
   --card: #282f34;
   --card-foreground: #fafafa;
   --primary: #ddcba6;
-  --logo-bg: #024950;
   --primary-foreground: #0f0f0f;
   --secondary: #333b41;
   --secondary-foreground: #fafafa;

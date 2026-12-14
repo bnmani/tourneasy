@@ -1,11 +1,7 @@
-import type { CSSProperties } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { pricingEnabled } from '@/server/services/pricing-service';
 import { Logo } from './logo';
-
-// On the dark band the logo tile takes the band's own colour, so the mark sits on it without a box.
-const invertedMark = { '--logo-bg': 'var(--hero)' } as CSSProperties;
 
 export async function SiteFooter() {
   const t = await getTranslations('Footer');
@@ -15,7 +11,7 @@ export async function SiteFooter() {
   return (
     <footer className="bg-hero text-sm text-hero-muted">
       <div className="mx-auto flex max-w-6xl flex-col gap-5 px-4 py-8 lg:flex-row lg:items-center lg:justify-between">
-        <div className="shrink-0 text-hero-foreground" style={invertedMark}>
+        <div className="shrink-0 text-hero-foreground">
           {/* The logo carries the tagline, "Tournament made easy". */}
           <Logo />
         </div>

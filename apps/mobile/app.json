@@ -21,7 +21,7 @@
     "android": {
       "package": "com.tourneasy.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0E1A2E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -38,7 +38,7 @@
         {
           "image": "./assets/splash-logo-dark.png",
           "imageWidth": 240,
-          "backgroundColor": "#293541"
+          "backgroundColor": "#0e1a2e"
         }
       ],
       [

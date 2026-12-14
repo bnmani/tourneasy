@@ -6,8 +6,8 @@ import { Button, TextLink } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 import { font, useColors } from '@/theme';
 
-// The transparent logo artwork is 800 x 536 px.
-const LOGO_ASPECT = 800 / 536;
+// The transparent logo artwork is 800 x 522 px.
+const LOGO_ASPECT = 800 / 522;
 
 /**
  * Welcome, as in the approved mock-up: the logo with the wordmark and tagline, the welcome
@@ -25,11 +25,9 @@ export default function WelcomeScreen() {
           <Image
             accessibilityLabel={t('Tourneasy logo')}
             source={require('../../../assets/brand/logo-transparent.png')}
-            // In the light theme the logo is drawn in the text colour.
             style={{
               width: logoWidth,
               height: logoWidth / LOGO_ASPECT,
-              tintColor: colors.dark ? undefined : colors.fg,
             }}
             resizeMode="contain"
           />
