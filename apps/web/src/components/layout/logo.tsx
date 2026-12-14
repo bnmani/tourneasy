@@ -15,7 +15,7 @@ export function LogoMark({ className }: { className?: string }) {
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/images/logo-mark.png?v=2" alt="" className="h-14 w-auto" />
+      <img src="/images/logo-mark.png?v=2" alt="" className="h-[72px] w-auto" />
     </span>
   );
 }
