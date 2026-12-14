@@ -15,7 +15,7 @@ export function LogoMark({ className }: { className?: string }) {
       )}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/images/logo-mark.png?v=2" alt="" className="h-[72px] w-auto" />
+      <img src="/images/logo-mark.png?v=2" alt="" className="h-12 w-auto md:h-[72px]" />
     </span>
   );
 }
@@ -35,14 +35,14 @@ export function Logo({
     <span className={cn('flex items-center gap-2.5', className)}>
       <LogoMark />
       <span className="leading-none">
-        <span className="block font-heading text-xl font-bold tracking-tight">
+        <span className="block font-heading text-2xl font-bold tracking-tight md:text-[39px]">
           Tourneasy
           <TestBadge />
         </span>
         {!compact && (
           <span
             className={cn(
-              'mt-1 block text-[0.6rem] font-semibold tracking-[0.2em] whitespace-nowrap uppercase opacity-75',
+              'mt-1 block text-[0.6rem] font-semibold tracking-[0.2em] whitespace-nowrap uppercase opacity-75 md:text-[12px]',
               taglineFrom === 'sm' && 'max-[420px]:hidden',
             )}
           >
