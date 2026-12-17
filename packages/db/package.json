@@ -31,9 +31,9 @@
     "dotenv-cli": "^7.4.4",
     "eslint": "^9.17.0",
     "prisma": "^6.1.0",
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.73.0",
+    "typescript-eslint": "^8.76.0",
     "vitest": "^4.1.12"
   }
 }
