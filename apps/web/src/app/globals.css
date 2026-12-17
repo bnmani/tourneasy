@@ -61,7 +61,7 @@
 [data-theme='teal'] {
   --background: #f3fafb;
   --foreground: #003135;
-  --card: #ffffff;
+  --card: #dbf2f5;
   --card-foreground: #003135;
   --primary: #024950;
   --primary-foreground: #ffffff;
@@ -73,20 +73,20 @@
   --accent-foreground: #003135;
   --destructive: #a3402e;
   --destructive-foreground: #ffffff;
-  --border: #afdde5;
-  --input: #9fd0d9;
+  --border: #090b0b;
+  --input: #090b0b;
   --ring: #024950;
   --brand: #0fa4af;
   --brand-foreground: #003135;
   --accent-text: #00737b;
-  --hero: #003135;
+  --hero: #125359;
   --hero-foreground: #f3fafb;
   --hero-muted: #afdde5;
   --hero-highlight: #0fa4af;
   --hero-card: #024950;
   --hero-card-foreground: #f3fafb;
-  --live: #964734;
-  --live-foreground: #ffffff;
+  --live: #ff7a3d;
+  --live-foreground: #000000;
   --silhouette: #001a1d;
   --font-head: var(--font-space-grotesk), system-ui, sans-serif;
   --font-body: var(--font-inter), system-ui, sans-serif;
@@ -170,33 +170,35 @@
 /* The mobile app's three themes (apps/mobile/src/theme). Outlines are the app's translucent
    outline colour mixed onto the page background. */
 [data-theme='sporty'] {
-  --background: #0e1a2e;
-  --foreground: #f4f6f0;
-  --card: #1b2b47;
-  --card-foreground: #f4f6f0;
-  --primary: #c8f135;
+  --background: #0b1626;
+  --foreground: #ffffff;
+  --card: #233b57;
+  --card-foreground: #ffffff;
+  --primary: #9dffac;
   --primary-foreground: #0e1a2e;
-  --secondary: #24375a;
-  --secondary-foreground: #f4f6f0;
-  --muted: #16243c;
-  --muted-foreground: #38fcff;
-  --accent: #24375a;
-  --accent-foreground: #f4f6f0;
+  --button: #cba052;
+  --button-foreground: #0e1a2e;
+  --secondary: #1b3049;
+  --secondary-foreground: #ffffff;
+  --muted: #121f33;
+  --muted-foreground: #ffffff;
+  --accent: #2a4566;
+  --accent-foreground: #ffffff;
   --destructive: #ff8a7a;
-  --destructive-foreground: #0e1a2e;
-  --border: #dbdedb;
-  --input: #f2f4ee;
-  --ring: #c8f135;
-  --brand: #c8f135;
+  --destructive-foreground: #0b1626;
+  --border: #000000;
+  --input: #000000;
+  --ring: #9dffac;
+  --brand: #cba052;
   --brand-foreground: #0e1a2e;
-  --accent-text: #c8f135;
-  --hero: #0e1a2e;
-  --hero-foreground: #f4f6f0;
-  --hero-muted: #38fcff;
-  --hero-highlight: #c8f135;
-  --hero-card: #1b2b47;
-  --hero-card-foreground: #f4f6f0;
-  --live: #ff7a3d;
+  --accent-text: #9dffac;
+  --hero: #1b283b;
+  --hero-foreground: #ffffff;
+  --hero-muted: #ffffff;
+  --hero-highlight: #9dffac;
+  --hero-card: #233b57;
+  --hero-card-foreground: #ffffff;
+  --live: #9dffac;
   --live-foreground: #0e1a2e;
   --silhouette: #060d19;
   --font-head: var(--font-fraunces), Georgia, serif;
@@ -206,46 +208,42 @@
 }
 
 [data-theme='light'] {
-  --background: #f8ebdd;
-  --foreground: #000000;
-  --card: #d2cec6;
-  --card-foreground: #000000;
-  --primary: #594235;
+  --background: #e6f3ff;
+  --foreground: #393a3c;
+  --card: #b3ddf2;
+  --card-foreground: #393a3c;
+  --primary: #2c3e50;
   --primary-foreground: #ffffff;
-  --secondary: #ede0d0;
+  --secondary: #d3e9f8;
   --secondary-foreground: #000000;
-  --muted: #efe2d3;
-  --muted-foreground: #594235;
-  --accent: #e6d9c8;
+  --muted: #dcedfb;
+  --muted-foreground: #2c3e50;
+  --accent: #cde6f6;
   --accent-foreground: #000000;
   --destructive: #a3402e;
   --destructive-foreground: #ffffff;
-  --border: #485058;
-  --input: #333e49;
-  --ring: #594235;
-  --brand: #594235;
+  --border: #2c3e50;
+  --input: #2c3e50;
+  --ring: #2c3e50;
+  --brand: #2c3e50;
   --brand-foreground: #ffffff;
-  --accent-text: #594235;
-  --hero: #594235;
-  --hero-foreground: #f8ebdd;
-  --hero-muted: #e6d9c8;
-  --hero-highlight: #ddcba6;
-  --hero-card: #d2cec6;
-  --hero-card-foreground: #000000;
-  --live: #ff7a3d;
-  --live-foreground: #0d0d0d;
+  /* The main button has its own colour; links and accents stay --primary. */
+  --button: #2c3e50;
+  --button-foreground: #ffffff;
+  --accent-text: #2c3e50;
+  --hero: #2e7ca3;
+  --hero-foreground: #000000;
+  --hero-muted: #0d1b26;
+  --hero-highlight: #0d2a3d;
+  --hero-card: #b3ddf2;
+  --hero-card-foreground: #393a3c;
+  --live: #ff8a05;
+  --live-foreground: #050505;
   --silhouette: #293541;
   --font-head: var(--font-fraunces), Georgia, serif;
   --font-body: var(--font-inter), system-ui, sans-serif;
   --head-tracking: -0.01em;
   color-scheme: light;
-}
-
-/* The top band of Light is walnut: the hero artwork only shows on a darker surface. Buttons on
-   it turn cream, or walnut on walnut would disappear. */
-[data-theme='light'] .bg-hero {
-  --brand: #f8ebdd;
-  --brand-foreground: #594235;
 }
 
 [data-theme='dark'] {
@@ -291,6 +289,8 @@
   --color-card-foreground: var(--card-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-button: var(--button, var(--primary));
+  --color-button-foreground: var(--button-foreground, var(--primary-foreground));
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
