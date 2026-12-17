@@ -16,7 +16,7 @@ permissions: {}
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +31,11 @@ jobs:
           SITE_URL: ${{ matrix.site == 'production' && (vars.PROD_SITE_URL || 'not-set') || (vars.SITE_URL || 'https://test.tourneasy.app') }}
         run: |
           if [ -z "$CRON_KEY" ] || [ "$SITE_URL" = "not-set" ]; then echo "Not set up for this site yet; skipped."; exit 0; fi
-          curl --fail-with-body --silent --show-error --max-time 120 \
-            -X POST -H "Authorization: Bearer $CRON_KEY" \
-            "$SITE_URL/api/cron/housekeeping"
+          # One retry: the site sometimes stalls for a few minutes; a second try then succeeds.
+          for attempt in 1 2; do
+            curl --fail-with-body --silent --show-error --max-time 120 \
+              -X POST -H "Authorization: Bearer $CRON_KEY" \
+              "$SITE_URL/api/cron/housekeeping" && exit 0
+            [ "$attempt" = 1 ] && sleep 30
+          done
+          exit 1
