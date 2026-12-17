@@ -28,6 +28,11 @@ overrides:
   # Dependabot #20 (GHSA-w73w-hhm4-q25p): node-forge <=1.4.3.
   'node-forge@<1.4.4': '>=1.4.4'
   # Dependabot #19 (GHSA-3924-r96c-gp9w): minimatch 11.0.6 to 11.0.9, so the line above now asks for >=11.0.10.
+  # Dependabot #26: vite 8.3.0 to 8.3.6 dev server permits remote code execution. Pulled in by vitest
+  # (tests only, never in the app or the site).
+  'vite@>=8.3.0 <8.3.7': '~8.3.7'
+  # Dependabot #27: semver 6.0.0 to 6.3.1 ReDoS in range parsing. Pulled in by Babel (build tooling only).
+  'semver@>=6.0.0 <6.3.2': '^6.3.2'
 
 # Dependencies allowed to run install scripts (pnpm 11).
 allowBuilds:
