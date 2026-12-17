@@ -99,6 +99,13 @@
     "DD": "Women's doubles",
     "GD": "Mixed doubles"
   },
+  "DisciplinesShort": {
+    "HE": "MS",
+    "DE": "WS",
+    "HD": "MD",
+    "DD": "WD",
+    "GD": "XD"
+  },
   "Genders": {
     "MALE": "Male",
     "FEMALE": "Female",

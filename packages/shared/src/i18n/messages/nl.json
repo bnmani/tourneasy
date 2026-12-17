@@ -99,6 +99,13 @@
     "DD": "Damesdubbel",
     "GD": "Gemengd dubbel"
   },
+  "DisciplinesShort": {
+    "HE": "HE",
+    "DE": "DE",
+    "HD": "HD",
+    "DD": "DD",
+    "GD": "GD"
+  },
   "Genders": {
     "MALE": "Man",
     "FEMALE": "Vrouw",
