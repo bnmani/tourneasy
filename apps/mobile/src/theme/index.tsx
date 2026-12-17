@@ -108,7 +108,7 @@ const light: Colors = {
   scrim: 'rgba(41, 53, 65, 0.45)',
   hero: '#2e7ca3',
   heroFg: '#000000',
-  heroMuted: '#0d1b26',
+  heroMuted: '#000000',
   ...shadows('#293541', 0.41),
 };
 
