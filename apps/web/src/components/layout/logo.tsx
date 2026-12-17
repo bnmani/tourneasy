@@ -2,17 +2,14 @@ import { cn } from '@/lib/utils';
 import { TestBadge } from './test-site';
 
 /**
- * The Tourneasy mark: the blue ribbon "W" with the shuttlecock, on a navy tile so its colours
- * read the same on every theme and on the dark footer band.
+ * The Tourneasy mark: the blue ribbon "W" with the shuttlecock, with no background so it blends
+ * into each theme's colour.
  */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        'inline-flex shrink-0 items-center justify-center rounded-lg bg-[#0e1a2e] px-2.5 py-1.5',
-        className,
-      )}
+      className={cn('inline-flex shrink-0 items-center justify-center', className)}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/images/logo-mark.png?v=2" alt="" className="h-12 w-auto md:h-[72px]" />
