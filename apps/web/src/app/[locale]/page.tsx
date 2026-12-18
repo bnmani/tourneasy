@@ -105,7 +105,7 @@ export default async function HomePage({ params }: Props) {
               phaseLabel: tph(f.phase),
               disciplines: f.disciplines.map(
                 (d) =>
-                  (messages[locale as AppLocale].DisciplinesShort as Record<string, string>)[d] ??
+                  (messages[locale as AppLocale]?.DisciplinesShort as Record<string, string>)[d] ??
                   d,
               ),
               fee: formatFeeRange(f.feeFromCents, f.feeToCents, locale as AppLocale),

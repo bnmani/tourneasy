@@ -74,7 +74,7 @@ export async function TournamentCard({
         <div className="flex flex-wrap gap-1.5">
           {t.disciplines.map((d) => (
             <Chip key={d}>
-              {(messages[locale].DisciplinesShort as Record<string, string>)[d] ?? d}
+              {(messages[locale]?.DisciplinesShort as Record<string, string>)[d] ?? d}
             </Chip>
           ))}
         </div>

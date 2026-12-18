@@ -364,13 +364,32 @@ export async function resultsSummaries(now = new Date()) {
   return queued;
 }
 
+let currentStep = 'idle';
+/** The step housekeeping is in right now, so a hang can be traced to it. */
+export const housekeepingStep = () => currentStep;
+
+async function step<T>(name: string, run: () => Promise<T>): Promise<T> {
+  currentStep = name;
+  const started = Date.now();
+  try {
+    return await run();
+  } finally {
+    const ms = Date.now() - started;
+    if (ms > 5_000) console.warn(`[housekeeping] ${name} took ${ms} ms`);
+  }
+}
+
 /** Everything the cron endpoint runs; returns what happened, for the run log. */
 export async function runHousekeeping(now = new Date()) {
-  const released = await expireStaleHolds(now);
-  const reminders = await tournamentReminders(now);
-  const deadlines = await deadlineReminders(now);
-  const results = await resultsSummaries(now);
-  const takeoverAlerts = await timeoutTakeovers(now);
-  const delivered = await deliverQueued(500);
-  return { released, reminders, deadlines, results, takeoverAlerts, ...delivered };
+  try {
+    const released = await step('expireStaleHolds', () => expireStaleHolds(now));
+    const reminders = await step('tournamentReminders', () => tournamentReminders(now));
+    const deadlines = await step('deadlineReminders', () => deadlineReminders(now));
+    const results = await step('resultsSummaries', () => resultsSummaries(now));
+    const takeoverAlerts = await step('timeoutTakeovers', () => timeoutTakeovers(now));
+    const delivered = await step('deliverQueued', () => deliverQueued(500));
+    return { released, reminders, deadlines, results, takeoverAlerts, ...delivered };
+  } finally {
+    currentStep = 'idle';
+  }
 }
