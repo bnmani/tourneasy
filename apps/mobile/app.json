@@ -38,7 +38,11 @@
         {
           "image": "./assets/splash-logo-dark.png",
           "imageWidth": 240,
-          "backgroundColor": "#0e1a2e"
+          "backgroundColor": "#0e1a2e",
+          "android": {
+            "image": "./assets/splash-logo-android.png",
+            "imageWidth": 288
+          }
         }
       ],
       [
