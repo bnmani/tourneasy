@@ -61,7 +61,7 @@ export const DRAW_TYPES = [
 ] as const;
 
 /** Hybrid round robin + knock-out: each entry plays this many random opponents. */
-export const MATCHES_PER_ENTRY_OPTIONS = [2, 3, 4, 5, 7, 9] as const;
+export const MATCHES_PER_ENTRY_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
 /** …after which the best N of the overall ranking go to the knock-out stage. */
 export const KNOCKOUT_SIZE_OPTIONS = [4, 8, 16, 32] as const;
 

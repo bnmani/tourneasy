@@ -174,13 +174,13 @@ describe('feedback rules (Oct 2026)', () => {
       matchesPerEntry: 'required',
       knockoutSize: 'required',
     });
-    const notAllowed = eventSchema.safeParse({
+    const tooMany = eventSchema.safeParse({
       ...hybrid,
-      matchesPerEntry: '6',
+      matchesPerEntry: '10',
       knockoutSize: '16',
     });
-    expect(!notAllowed.success && fieldErrors(notAllowed.error).matchesPerEntry).toBe('oddMatches');
-    for (const n of [2, 4]) {
+    expect(!tooMany.success && fieldErrors(tooMany.error).matchesPerEntry).toBe('invalid');
+    for (const n of [2, 4, 6, 8]) {
       const few = eventSchema.parse({ ...hybrid, matchesPerEntry: String(n), knockoutSize: '16' });
       expect(few.matchesPerEntry).toBe(n);
     }

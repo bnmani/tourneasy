@@ -161,7 +161,7 @@
     "duplicate": "This value already exists.",
     "noOpenEvents": "First add at least one event that is open for entries.",
     "withdrawalAfterClose": "The withdrawal deadline can't be later than the entry closing date.",
-    "oddMatches": "Choose 2, 3, 4, 5, 7 or 9 matches.",
+    "oddMatches": "Choose 2, 3, 4, 5, 6, 7, 8 or 9 matches.",
     "tooFewEntries": "Too few confirmed entries for this format (at least {min}).",
     "chooseEvent": "Choose at least one event.",
     "partnerRequired": "Enter your partner or choose 'I'm still looking for a partner'.",
