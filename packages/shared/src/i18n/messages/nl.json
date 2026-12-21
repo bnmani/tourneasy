@@ -161,7 +161,7 @@
     "duplicate": "Deze waarde bestaat al.",
     "noOpenEvents": "Voeg eerst minstens één onderdeel toe dat open is voor inschrijving.",
     "withdrawalAfterClose": "Afmelden kan niet later zijn dan het sluiten van de inschrijving.",
-    "oddMatches": "Kies 3, 5, 7 of 9 wedstrijden.",
+    "oddMatches": "Kies 2, 3, 4, 5, 7 of 9 wedstrijden.",
     "tooFewEntries": "Te weinig bevestigde inschrijvingen voor dit speelsysteem (minimaal {min}).",
     "chooseEvent": "Kies minstens één onderdeel.",
     "partnerRequired": "Vul je partner in of kies 'Ik zoek nog een partner'.",
