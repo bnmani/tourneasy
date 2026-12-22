@@ -83,7 +83,11 @@ export function ImportEntriesForm({
                             <span className="block text-xs text-destructive">
                               {r.field}:{' '}
                               {te.has(r.error as 'invalid')
-                                ? te(r.error as 'invalid', { min: 10, minutes: 15 })
+                                ? te(r.error as 'invalid', {
+                                    min: 10,
+                                    minutes: 15,
+                                    numbers: r.existing?.join(', ') ?? '',
+                                  })
                                 : r.error}
                             </span>
                           )}

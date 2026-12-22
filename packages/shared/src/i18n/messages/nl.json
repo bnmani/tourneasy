@@ -210,6 +210,7 @@
     "passwordMismatch": "De wachtwoorden zijn niet gelijk.",
     "newsAlreadyEmailed": "Dit bericht is al gemaild.",
     "emailShared": "Meerdere spelers gebruiken dit e-mailadres; vul ook de naam in.",
+    "nameExists": "Er bestaat al een speler met deze naam ({numbers}). Zet het lidnummer in het bestand om die speler te gebruiken.",
     "logoTooLarge": "Het logo is te groot: maximaal 1 MB.",
     "logoInvalid": "Kies een PNG- of JPG-bestand.",
     "sponsorInvalid": "Vul een sponsornaam in (maximaal 80 tekens) en een geldige website, of laat de website leeg.",

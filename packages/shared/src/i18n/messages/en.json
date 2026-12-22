@@ -210,6 +210,7 @@
     "passwordMismatch": "The passwords do not match.",
     "newsAlreadyEmailed": "This message has already been emailed.",
     "emailShared": "Several players use this email address; please add the name too.",
+    "nameExists": "A player with this name already exists ({numbers}). Put their member number in the file to use them.",
     "logoTooLarge": "The logo is too large: at most 1 MB.",
     "logoInvalid": "Choose a PNG or JPG file.",
     "sponsorInvalid": "Enter a sponsor name (at most 80 characters) and a valid website, or leave the website empty.",
