@@ -1,5 +1,6 @@
 import { formatDayRange, formatFeeRange, type PublicTournamentSummary } from '@tourneasy/shared';
 import type { AppLocale } from '@tourneasy/shared/i18n';
+import { messages } from '@tourneasy/shared/i18n';
 import { MapPin } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
@@ -72,7 +73,9 @@ export async function TournamentCard({
       {t.disciplines.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {t.disciplines.map((d) => (
-            <Chip key={d}>{d}</Chip>
+            <Chip key={d}>
+              {(messages[locale]?.DisciplinesShort as Record<string, string> | undefined)?.[d] ?? d}
+            </Chip>
           ))}
         </div>
       )}

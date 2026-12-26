@@ -496,12 +496,40 @@ export const nl: Record<string, string> = {
   'Side {side}': 'Kant {side}',
   'Set-up': 'Opzet',
   'Who serves first?': 'Wie serveert eerst?',
+  'Walkover or retirement': 'Walkover of opgave',
+  'Who wins?': 'Wie wint?',
+  'Points have been played, so this is a retirement. The score so far is kept. Tap the side that wins.':
+    'Er zijn punten gespeeld, dus dit is een opgave. De stand tot nu toe blijft staan. Tik op de kant die wint.',
+  'No points have been played, so this is a walkover. Tap the side that wins.':
+    'Er zijn geen punten gespeeld, dus dit is een walkover. Tik op de kant die wint.',
+  'Side {side} wins': 'Kant {side} wint',
+  '{name} wins': '{name} wint',
+  'Send to the desk': 'Naar de tafel sturen',
+  'Waiting to sync. You can send this when every point has synced.':
+    'Wacht op synchronisatie. Je kunt dit versturen als alle punten zijn gesynchroniseerd.',
+  'The desk did not accept this. Check the match with the desk.':
+    'De tafel heeft dit niet geaccepteerd. Controleer de wedstrijd bij de tafel.',
+  'Could not send this to the desk. Try again.':
+    'Versturen naar de tafel is niet gelukt. Probeer het opnieuw.',
+  'Walkover sent to the desk': 'Walkover naar de tafel gestuurd',
+  Disqualified: 'Gediskwalificeerd',
+  'Retirement sent to the desk': 'Opgave naar de tafel gestuurd',
+  'Disqualification sent to the desk': 'Diskwalificatie naar de tafel gestuurd',
+  'Walkover, retirement or disqualification': 'Walkover, opgave of diskwalificatie',
+  'The Referee disqualified the other side':
+    'De wedstrijdleider heeft de andere kant gediskwalificeerd',
+  'For misconduct or refusing to play on. The desk sees the reason.':
+    'Voor wangedrag of weigeren door te spelen. De tafel ziet de reden.',
   'Tap the side that serves first. You can change it until the first point is scored.':
     'Tik op de kant die eerst serveert. Je kunt dit wijzigen tot het eerste punt is gescoord.',
   'Start scoring': 'Begin met scoren',
   'Back to court list': 'Terug naar de banenlijst',
   serving: 'serveert',
-  'Game {number} of 3': 'Game {number} van 3',
+  'Game {number} of {total}': 'Game {number} van {total}',
+  'Game {number} won {score}. Game {next} is ready.':
+    'Game {number} gewonnen met {score}. Game {next} staat klaar.',
+  'The match is decided. Tap Finish match to send the score.':
+    'De wedstrijd is beslist. Tik op Wedstrijd afronden om de score door te sturen.',
   Offline: 'Offline',
   '{count} waiting to sync': '{count} wachten op synchronisatie',
   'Points keep working. They sync automatically when the signal returns. The final score waits until all points have synced.':
@@ -595,8 +623,6 @@ export const nl: Record<string, string> = {
   'Your match': 'Jouw wedstrijd',
   'Only the match the desk put on your court is shown.':
     'Alleen de wedstrijd die de tafel op jouw baan heeft gezet wordt getoond.',
-  'Players are announced by the desk. Score the sides as side A and side B.':
-    'De spelers worden door de tafel omgeroepen. Score de kanten als kant A en kant B.',
   'Continue scoring': 'Verder met scoren',
   'Start match': 'Start wedstrijd',
   'This match is waiting for the desk to start it.': 'Deze wedstrijd wacht tot de tafel hem start.',
@@ -617,6 +643,8 @@ export const nl: Record<string, string> = {
   'Please check: {fields}': 'Controleer: {fields}',
   'Get directions': 'Routebeschrijving',
   'Clear text': 'Tekst wissen',
+  'Show password': 'Wachtwoord tonen',
+  'Hide password': 'Wachtwoord verbergen',
 
   // Food ordering (Profile › Food and the order screen)
   Food: 'Eten',

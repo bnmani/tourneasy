@@ -2,14 +2,14 @@
   "expo": {
     "name": "Tourneasy",
     "slug": "tourneasy",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "tourneasy",
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.tourneasy.app",
-      "buildNumber": "28",
+      "buildNumber": "32",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -21,7 +21,7 @@
     "android": {
       "package": "com.tourneasy.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#0E1A2E",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -38,7 +38,11 @@
         {
           "image": "./assets/splash-logo-dark.png",
           "imageWidth": 240,
-          "backgroundColor": "#293541"
+          "backgroundColor": "#0e1a2e",
+          "android": {
+            "image": "./assets/splash-logo-android.png",
+            "imageWidth": 288
+          }
         }
       ],
       [

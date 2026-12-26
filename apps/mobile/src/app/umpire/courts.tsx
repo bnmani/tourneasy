@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import {
@@ -24,6 +24,8 @@ import {
 } from '@/lib/umpire-api';
 import { useUmpire } from '@/lib/umpire-session';
 
+const POLL_MS = 5000;
+
 function matchParams(court: CourtItem) {
   const m = court.match!;
   return {
@@ -47,24 +49,34 @@ export default function CourtsScreen() {
   const [reloads, setReloads] = useState(0);
   const load = useCallback(() => setReloads((n) => n + 1), []);
 
-  useEffect(() => {
-    if (!token) return;
-    let current = true;
-    fetchCourts(token)
-      .then((list) => {
-        if (!current) return;
-        setCourts(list);
-        setMessage(null);
-      })
-      .catch((e: unknown) => {
-        if (!current) return;
-        if (isUnauthorized(e)) toSignIn();
-        else setMessage(t('Could not load the courts. Check your connection.'));
-      });
-    return () => {
-      current = false;
-    };
-  }, [token, toSignIn, t, reloads]);
+  // On focus: the umpire comes back here from a match, and the courts have moved on.
+  // While the screen stays open, look again every few seconds: the desk puts
+  // matches on courts while the umpire is standing here.
+  useFocusEffect(
+    useCallback(() => {
+      if (!token) return;
+      let current = true;
+      const refresh = () =>
+        fetchCourts(token)
+          .then((list) => {
+            if (!current) return;
+            setCourts(list);
+            setMessage(null);
+          })
+          .catch((e: unknown) => {
+            if (!current) return;
+            if (isUnauthorized(e)) toSignIn();
+            else setMessage(t('Could not load the courts. Check your connection.'));
+          });
+      void refresh();
+      const timer = setInterval(() => void refresh(), POLL_MS);
+      return () => {
+        current = false;
+        clearInterval(timer);
+      };
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, toSignIn, t, reloads]),
+  );
 
   const open = async (court: CourtItem) => {
     if (!token || !court.match || busy) return;
@@ -141,6 +153,19 @@ export default function CourtsScreen() {
                     <UText muted size={12}>
                       {t('Round {round}', { round: court.match.round })}
                     </UText>
+                    {court.match.sideA || court.match.sideB ? (
+                      <View style={styles.players}>
+                        <UText size={13}>
+                          {court.match.sideA ?? t('Side {side}', { side: 'A' })}
+                        </UText>
+                        <UText muted size={11}>
+                          {t('vs')}
+                        </UText>
+                        <UText size={13}>
+                          {court.match.sideB ?? t('Side {side}', { side: 'B' })}
+                        </UText>
+                      </View>
+                    ) : null}
                   </>
                 ) : (
                   <UText bold>{t('Waiting for the desk')}</UText>
@@ -188,5 +213,6 @@ export default function CourtsScreen() {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   text: { flex: 1, minWidth: 0, gap: 2 },
+  players: { marginTop: 4 },
   footer: { marginTop: 'auto' },
 });

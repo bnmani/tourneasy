@@ -16,7 +16,7 @@ permissions: {}
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -31,6 +31,15 @@ jobs:
           SITE_URL: ${{ matrix.site == 'production' && (vars.PROD_SITE_URL || 'not-set') || (vars.SITE_URL || 'https://test.tourneasy.app') }}
         run: |
           if [ -z "$CRON_KEY" ] || [ "$SITE_URL" = "not-set" ]; then echo "Not set up for this site yet; skipped."; exit 0; fi
-          curl --fail-with-body --silent --show-error --max-time 120 \
-            -X POST -H "Authorization: Bearer $CRON_KEY" \
-            "$SITE_URL/api/cron/housekeeping"
+          # The host sometimes does not start the app for a request and the call hangs for 5 to 15
+          # minutes (the runtime logs show no process starting). A healthy run takes seconds, so
+          # give up on a try after 60 s and try again, waiting longer each time (about 15 minutes
+          # in all) before reporting a failure.
+          for attempt in 1 2 3 4 5; do
+            curl --fail-with-body --silent --show-error --max-time 60 \
+              -X POST -H "Authorization: Bearer $CRON_KEY" \
+              "$SITE_URL/api/cron/housekeeping" && exit 0
+            echo "Attempt $attempt failed."
+            if [ "$attempt" -lt 5 ]; then sleep $((attempt * 60)); fi
+          done
+          exit 1

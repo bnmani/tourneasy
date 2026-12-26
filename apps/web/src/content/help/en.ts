@@ -401,7 +401,7 @@ export const en: Record<HelpGuideKey, HelpGuide> = {
           {
             ul: [
               '**Groups + knockout**: players or pairs per group (3 to 8) and how many advance from each group (1 to 4). Group winners are seeded in the knockout.',
-              '**Hybrid**: the maximum matches per team (3, 5, 7 or 9; with some entry numbers a team plays one fewer) and how many teams advance to the knockout. In that knockout 1st meets the lowest qualifier, 2nd the next lowest, and so on.',
+              '**Hybrid**: the maximum matches per team (2, 3, 4, 5, 6, 7, 8 or 9; with some entry numbers a team plays one fewer) and how many teams advance to the knockout. In that knockout 1st meets the lowest qualifier, 2nd the next lowest, and so on.',
               '**Number of games (best of)**, **Points per game** and **Maximum points**.',
               '**Different scoring for**: the knockout stage, from the quarter-final, from the semi-final or the final only. Knockout and double knockout offer the last three; round robin has one scoring throughout. In a double knockout the losers bracket keeps the normal scoring.',
               '**Rest between matches**: leave it empty to use the tournament’s rest. Hybrid events then rest at most 10 minutes.',

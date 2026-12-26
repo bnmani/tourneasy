@@ -19,6 +19,7 @@ import { recordTap } from '@/lib/seq';
 import { useMatchSync } from '@/lib/use-match-sync';
 import { isUnauthorized } from '@/lib/umpire-api';
 import { useUmpireAuth } from '@/lib/use-umpire-auth';
+import { useSideName } from '@/lib/use-side-name';
 import { font } from '@/theme';
 
 type Params = { matchId: string; courtNumber?: string; matchNumber?: string; round?: string };
@@ -28,6 +29,7 @@ export default function ScoringScreen() {
   const p = usePalette();
   const params = useLocalSearchParams<Params>();
   const matchId = params.matchId;
+  const sideName = useSideName(matchId);
   const { token, toSignIn } = useUmpireAuth();
   const sync = useMatchSync(matchId, token, toSignIn);
   const [noted, setNoted] = useState(false);
@@ -51,7 +53,10 @@ export default function ScoringScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [matchId, token, reloads]);
 
-  const games = sync.score?.games ?? [];
+  const played = sync.score?.games ?? [];
+  const gameOver = sync.score?.gameOver === true;
+  // A decided game moves on at once: the card gets the next game at 0-0, and the winner serves.
+  const games = gameOver ? [...played, [0, 0] as [number, number]] : played;
   const serving = sync.score?.serving ?? null;
   const ready = sync.score !== null;
 
@@ -71,6 +76,8 @@ export default function ScoringScreen() {
   const finishDisabled = !sync.loaded || !sync.finishable || sync.waiting > 0;
   const current = games[games.length - 1] ?? [0, 0];
   const gameNumber = Math.max(games.length, 1);
+  const matchOver = sync.score?.matchOver === true;
+  const bestOf = sync.score?.bestOf ?? 3;
   const needsServer = sync.loaded && !ready;
   const offline = sync.problem === 'retry' && sync.waiting > 0;
   const carry = {
@@ -86,7 +93,7 @@ export default function ScoringScreen() {
     return (
       <View style={styles.sideRow}>
         <View style={styles.flex}>
-          <UText bold>{t('Side {side}', { side })}</UText>
+          <UText bold>{sideName(side)}</UText>
           {serving === side ? (
             <UText muted size={12} bold>
               {`● ${t('serving')}`}
@@ -114,8 +121,25 @@ export default function ScoringScreen() {
   return (
     <UScreen scroll>
       <UText muted bold size={17}>
-        {t('Game {number} of 3', { number: gameNumber })}
+        {t('Game {number} of {total}', { number: gameNumber, total: bestOf })}
       </UText>
+
+      {gameOver ? (
+        <UNotice>
+          <UText>
+            {t('Game {number} won {score}. Game {next} is ready.', {
+              number: played.length,
+              score: `${Math.max(...played[played.length - 1])}–${Math.min(...played[played.length - 1])}`,
+              next: games.length,
+            })}
+          </UText>
+        </UNotice>
+      ) : null}
+      {matchOver ? (
+        <UNotice>
+          <UText>{t('The match is decided. Tap Finish match to send the score.')}</UText>
+        </UNotice>
+      ) : null}
 
       {offline ? (
         <UNotice>
@@ -128,10 +152,6 @@ export default function ScoringScreen() {
               'Points keep working. They sync automatically when the signal returns. The final score waits until all points have synced.',
             )}
           </UText>
-        </UNotice>
-      ) : sync.waiting > 0 ? (
-        <UNotice>
-          <UPill label={t('{count} waiting to sync', { count: sync.waiting })} />
         </UNotice>
       ) : null}
 
@@ -227,7 +247,16 @@ export default function ScoringScreen() {
               {t('Saved on this phone')}
             </UText>
           ) : (
-            <UPill label={t('Live')} />
+            // One place on the card for both, so a tap waiting to sync moves nothing.
+            <View testID="sync-status">
+              <UPill
+                label={
+                  sync.waiting > 0
+                    ? t('{count} waiting to sync', { count: sync.waiting })
+                    : t('Live')
+                }
+              />
+            </View>
           )}
         </View>
         {sideRow('A')}
@@ -241,15 +270,16 @@ export default function ScoringScreen() {
             key={side}
             accessibilityRole="button"
             accessibilityLabel={t('Point for side {side}', { side })}
-            disabled={!ready}
+            disabled={!ready || matchOver}
             onPress={() => void tap(side)}
             style={({ pressed }) => [
               styles.tap,
               { borderColor: p.border, backgroundColor: p.bg },
               pressed && styles.pressed,
+              matchOver && styles.off,
             ]}
           >
-            <Text style={[styles.tapName, { color: p.fg }]}>{t('Side {side}', { side })}</Text>
+            <Text style={[styles.tapName, { color: p.fg }]}>{sideName(side)}</Text>
             <Text style={[styles.tapPlus, { color: p.fg }]}>+1</Text>
             <Text style={{ color: p.accent, fontSize: 12 }}>
               {`${current[side === 'A' ? 0 : 1]}`}
@@ -276,6 +306,11 @@ export default function ScoringScreen() {
       ) : null}
       <UButton
         variant="text"
+        title={t('Walkover or retirement')}
+        onPress={() => router.push({ pathname: '/umpire/early-end', params: carry })}
+      />
+      <UButton
+        variant="text"
         title={t('Phone not working? Use paper')}
         onPress={() => router.push({ pathname: '/umpire/paper', params: carry })}
       />
@@ -289,7 +324,7 @@ const styles = StyleSheet.create({
   sideRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   gameCell: { width: 34, textAlign: 'center', fontSize: 17, fontVariant: ['tabular-nums'] },
   rule: { height: 1 },
-  taps: { flexDirection: 'row', gap: 12, minHeight: 200 },
+  taps: { flexDirection: 'row', gap: 12, minHeight: 150 },
   tap: {
     flex: 1,
     borderWidth: 1,
@@ -302,5 +337,6 @@ const styles = StyleSheet.create({
   tapName: { fontSize: 14, fontFamily: font.semibold, textAlign: 'center' },
   tapPlus: { fontSize: 34, fontFamily: font.bold },
   pressed: { opacity: 0.75 },
+  off: { opacity: 0.45 },
   check: { minHeight: 44, justifyContent: 'center' },
 });

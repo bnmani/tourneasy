@@ -125,6 +125,10 @@ export function createSmtpTransport(config: SmtpConfig): Transporter {
     ignoreTLS: config.security === 'none',
     auth: config.user ? { user: config.user, pass: config.password ?? '' } : undefined,
     connectionTimeout: 15_000,
+    // Without these a stalled mail server holds one send for ~10 minutes, and housekeeping
+    // (which shares one delivery run) hangs behind it.
+    greetingTimeout: 20_000,
+    socketTimeout: 30_000,
   });
 }
 

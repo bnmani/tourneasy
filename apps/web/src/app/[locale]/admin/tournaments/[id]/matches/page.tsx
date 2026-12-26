@@ -241,7 +241,9 @@ export default async function DeskPage({ params, searchParams }: Props) {
           {desk.items.length > 0 && (
             <div className="grid gap-3 lg:grid-cols-2">
               {desk.items.map((item) => {
-                const done = ['COMPLETED', 'WALKOVER', 'RETIRED'].includes(item.status);
+                const done = ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'].includes(
+                  item.status,
+                );
                 const locked = done && item.locked;
                 const games = Array.from({ length: item.bestOf }, (_, i) => i + 1);
                 return (

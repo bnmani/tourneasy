@@ -64,6 +64,6 @@ describe('theme preference', () => {
         <SportyProbe />
       </ThemeProvider>,
     );
-    expect(screen.getByTestId('theme').props.children).toBe('sporty:#0e1a2e:#c8f135');
+    expect(screen.getByTestId('theme').props.children).toBe('sporty:#0b1626:#cba052');
   });
 });

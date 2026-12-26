@@ -410,7 +410,7 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
           {
             ul: [
               '**Poules + knock-out**: spelers of koppels per poule (3 tot 8) en hoeveel er per poule doorgaan (1 tot 4). Poulewinnaars zijn geplaatst in de knock-out.',
-              '**Hybride**: het maximale aantal wedstrijden per team (3, 5, 7 of 9; bij sommige aantallen inschrijvingen speelt een team er één minder) en hoeveel teams doorgaan naar de knock-out. Daarin speelt de nummer 1 tegen de laagst geplaatste die doorgaat, nummer 2 tegen de op één na laagste, enzovoort.',
+              '**Hybride**: het maximale aantal wedstrijden per team (2, 3, 4, 5, 6, 7, 8 of 9; bij sommige aantallen inschrijvingen speelt een team er één minder) en hoeveel teams doorgaan naar de knock-out. Daarin speelt de nummer 1 tegen de laagst geplaatste die doorgaat, nummer 2 tegen de op één na laagste, enzovoort.',
               '**Aantal games (best of)**, **Punten per game** en **Maximaal punten**.',
               '**Andere telling voor**: de knock-outfase, vanaf de kwartfinale, vanaf de halve finale of alleen de finale. Knock-out en dubbele knock-out bieden de laatste drie; poule heeft overal dezelfde telling. Bij dubbele knock-out houdt het verliezersschema de gewone telling.',
               '**Rust tussen wedstrijden**: laat leeg om de rust van het toernooi te gebruiken. Hybride onderdelen rusten dan hoogstens 10 minuten.',

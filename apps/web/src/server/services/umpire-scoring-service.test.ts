@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { prisma } from '@tourneasy/db';
+import { prisma, Role } from '@tourneasy/db';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { resetDatabase } from '@/test/db';
+import { createPlayer, meta, resetDatabase } from '@/test/db';
+import { actorFromWebToken, createWebSession } from './session-service';
+import { listUmpiredMatches } from './umpire-admin';
 import { claimCourt, listCourts, releaseCourt } from './umpire-court-service';
 import {
+  endMatchEarly,
   finishMatch,
   loadForUmpire,
   notifyPaper,
@@ -108,6 +111,34 @@ const point = (side: 'A' | 'B', at = ++seq) => ({
 const undo = (at = ++seq) => ({ id: randomUUID(), seq: at, kind: 'UNDO' as const });
 
 describe('court holds', () => {
+  it('lists and lets umpires claim only the courts of the tournament', async () => {
+    const s = await setup();
+    const { venueId } = await prisma.tournament.findUniqueOrThrow({
+      where: { id: s.tournament.id },
+    });
+    // A leftover court above the venue's two, as after an import or a lowered court count.
+    const extra = await prisma.court.create({ data: { venueId: venueId!, number: 3 } });
+    const numbers = async () => (await listCourts(s.tournament.id, s.anna.id)).map((c) => c.number);
+
+    expect(await numbers()).toEqual([1, 2]);
+    await expect(claimCourt(s.anna.id, extra.id)).rejects.toMatchObject({ code: 'notFound' });
+
+    // The tournament's own number of courts wins over the venue's.
+    await prisma.tournament.update({
+      where: { id: s.tournament.id },
+      data: { courtsAvailable: 1 },
+    });
+    expect(await numbers()).toEqual([1]);
+    await expect(claimCourt(s.anna.id, s.court2.id)).rejects.toMatchObject({ code: 'notFound' });
+
+    // More than the venue's number: the missing court rows are made.
+    await prisma.tournament.update({
+      where: { id: s.tournament.id },
+      data: { courtsAvailable: 4 },
+    });
+    expect(await numbers()).toEqual([1, 2, 3, 4]);
+  });
+
   it('second umpire on a held court gets 409', async () => {
     const s = await setup();
     await claimCourt(s.anna.id, s.court1.id);
@@ -184,6 +215,31 @@ describe('court holds', () => {
     expect(forAnna[0]!.status).toBe('HELD_BY_ME');
     await prisma.match.update({ where: { id: s.match.id }, data: { status: 'COMPLETED' } });
     expect((await listCourts(s.tournament.id, s.anna.id))[0]!.match).toBeNull();
+  });
+
+  // The umpire picks a court for every match, in the same court or another one.
+  it('lets go of the umpire’s court once its match is sent to the desk', async () => {
+    const s = await started('A');
+    await postEvents(s.anna.id, s.match.id, [point('A'), point('B')]);
+    await endMatchEarly(s.anna.id, s.match.id, 'A');
+    const list = await listCourts(s.tournament.id, s.anna.id);
+    expect(list[0]).toMatchObject({ status: 'FREE', holderName: null, match: null });
+    expect(await prisma.courtHold.count({ where: { umpireId: s.anna.id } })).toBe(0);
+    // She can take the other court straight away, or the same one again.
+    await expect(claimCourt(s.anna.id, s.court2.id)).resolves.toBeUndefined();
+  });
+
+  it('keeps the court while its match is still being played', async () => {
+    const s = await started('A');
+    const list = await listCourts(s.tournament.id, s.anna.id);
+    expect(list[0]).toMatchObject({ status: 'HELD_BY_ME', match: { status: 'IN_PROGRESS' } });
+  });
+
+  it('lets go of a held court that has no match at all', async () => {
+    const s = await setup();
+    await claimCourt(s.anna.id, s.court2.id);
+    const list = await listCourts(s.tournament.id, s.anna.id);
+    expect(list[1]).toMatchObject({ status: 'FREE', match: null });
   });
 });
 
@@ -278,6 +334,19 @@ describe('scoring events', () => {
     const after = await postEvents(s.anna.id, s.match.id, [point('B')]);
     expect(after).toMatchObject({ applied: 0, rejected: 'matchFinished' });
     expect(await prisma.umpireEvent.count()).toBe(3);
+  });
+
+  it('undoes the deciding point, and the match can go on', async () => {
+    const s = await started();
+    await postEvents(s.anna.id, s.match.id, [point('A', 1), point('A', 2), point('A', 3)]);
+    // the match is decided, but not yet with the desk
+    const undone = await postEvents(s.anna.id, s.match.id, [
+      { id: randomUUID(), seq: 4, kind: 'UNDO' as const },
+    ]);
+    expect(undone).toMatchObject({ applied: 1, matchOver: false });
+    expect(undone.rejected).toBeUndefined();
+    const more = await postEvents(s.anna.id, s.match.id, [point('B', 5)]);
+    expect(more).toMatchObject({ applied: 1, matchOver: false });
   });
 
   it('only the holder of the court can post events', async () => {
@@ -470,5 +539,36 @@ describe('event ids belong to one match', () => {
       applied: 0,
       duplicates: 1,
     });
+  });
+});
+
+describe('matches an umpire did', () => {
+  async function admin() {
+    const p = await createPlayer();
+    await prisma.userRole.create({ data: { userId: p.userId, role: Role.ADMIN } });
+    return (await actorFromWebToken((await createWebSession(p.userId, meta, true)).token))!;
+  }
+
+  it('lists the matches an umpire scored, and not those of another umpire', async () => {
+    const s = await started();
+    await postEvents(s.anna.id, s.match.id, [point('A'), point('B')]);
+    const list = await listUmpiredMatches(await admin(), s.tournament.id, 'en');
+    expect(list.get(s.anna.id)?.map((m) => m.id)).toEqual([s.match.id]);
+    expect(list.get(s.bram.id)).toBeUndefined();
+  });
+
+  it('counts a walkover, which has no points', async () => {
+    const s = await started();
+    await endMatchEarly(s.anna.id, s.match.id, 'A');
+    const list = await listUmpiredMatches(await admin(), s.tournament.id, 'en');
+    expect(list.get(s.anna.id)).toMatchObject([{ id: s.match.id, status: 'AWAITING_DESK' }]);
+  });
+
+  it('counts a match once, however many points', async () => {
+    const s = await started();
+    await postEvents(s.anna.id, s.match.id, [point('A'), point('B')]);
+    await endMatchEarly(s.anna.id, s.match.id, 'A');
+    const list = await listUmpiredMatches(await admin(), s.tournament.id, 'en');
+    expect(list.get(s.anna.id)).toHaveLength(1);
   });
 });

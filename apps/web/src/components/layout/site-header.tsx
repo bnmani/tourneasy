@@ -69,7 +69,7 @@ export async function SiteHeader() {
         <Logo taglineFrom="sm" />
       </Link>
 
-      <nav aria-label={t('mainNav')} className="ml-2 hidden items-center gap-0.5 lg:flex">
+      <nav aria-label={t('mainNav')} className="ml-2 hidden items-center gap-0.5 xl:flex">
         {links.map((l) => (
           <Link key={l.href} href={l.href} className={navLink}>
             {l.label}
@@ -81,7 +81,7 @@ export async function SiteHeader() {
         {actor ? (
           <>
             {(actor.roles.includes('ADMIN') || actor.roles.includes('ORGANISER')) && (
-              <Button asChild variant="ghost" size="sm" className="hidden lg:inline-flex">
+              <Button asChild variant="ghost" size="sm" className="hidden xl:inline-flex">
                 <Link href="/admin" title={t('admin')}>
                   <Shield aria-hidden="true" />
                   <span className="sr-only 2xl:not-sr-only">{t('admin')}</span>
@@ -95,7 +95,7 @@ export async function SiteHeader() {
               </Link>
             </Button>
             {/* On small screens admin and log out live in the menu panel. */}
-            <form action={`/${locale}/logout`} method="post" className="hidden lg:block">
+            <form action={`/${locale}/logout`} method="post" className="hidden xl:block">
               <Button type="submit" variant="ghost" size="sm" title={t('logout')}>
                 <LogOut aria-hidden="true" />
                 <span className="sr-only 2xl:not-sr-only">{t('logout')}</span>
@@ -112,7 +112,7 @@ export async function SiteHeader() {
             </Button>
           </>
         )}
-        <div className="hidden lg:block">
+        <div className="hidden xl:block">
           <LanguageSwitcher />
         </div>
       </nav>

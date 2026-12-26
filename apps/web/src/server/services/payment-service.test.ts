@@ -32,7 +32,7 @@ import {
 } from './registration-service';
 import { moveEvent } from './event-service';
 import { actorFromWebToken, createWebSession } from './session-service';
-import { whatsappLinkFor } from './tournament-service';
+import { updateTournament, whatsappLinkFor } from './tournament-service';
 
 let gateway: FakeGateway;
 beforeEach(async () => {
@@ -175,6 +175,58 @@ describe('paying an entry online', () => {
       paymentStatus: 'WAIVED',
     });
     expect(entered.holdExpiresAt).toBeNull();
+  });
+});
+
+describe('a tournament that does not collect payment online', () => {
+  it('confirms the entry straight away and offers no online payment', async () => {
+    const t = await tournament({ onlinePayment: false });
+    const de = await event(t.id, 'DE', { maxEntries: 1 });
+    const anna = await player();
+    const bea = await player();
+    const entered = await enter(anna.actor, [{ eventId: de.id }]);
+    expect(entered.registrations[0]).toMatchObject({ status: 'CONFIRMED' });
+    expect(entered.holdExpiresAt).toBeNull();
+    const [mine] = await listMyRegistrations(anna.actor, NOW);
+    expect(mine).toMatchObject({ canPay: false, amountDueCents: 1500 });
+    await expect(
+      createCheckout(
+        anna.actor,
+        { participantIds: [entered.registrations[0]!.participantId] },
+        NOW,
+      ),
+    ).rejects.toMatchObject({ code: 'paymentsUnavailable' });
+
+    // From the waiting list too: no 48 hours to pay.
+    await enter(bea.actor, [{ eventId: de.id }]);
+    await withdrawMyRegistration(anna.actor, mine!.id, {}, meta, NOW);
+    const [promoted] = await listMyRegistrations(bea.actor, NOW);
+    expect(promoted).toMatchObject({ status: 'CONFIRMED', holdExpiresAt: null });
+  });
+
+  it('keeps entries that were waiting for payment when switched off', async () => {
+    const t = await tournament();
+    const de = await event(t.id, 'DE');
+    const anna = await player();
+    await enter(anna.actor, [{ eventId: de.id }]);
+    const admin = await player({}, Role.ADMIN);
+    await updateTournament(
+      admin.actor,
+      t.id,
+      {
+        name: 'Utrecht Open',
+        startsOn: '2027-03-13',
+        endsOn: '2027-03-14',
+        registrationOpensAt: '2026-11-01T09:00',
+        registrationClosesAt: '2027-02-27T23:59',
+        withdrawalDeadline: '2027-02-20T23:59',
+        onlinePayment: 'off',
+      },
+      meta,
+    );
+    await expireStaleHolds(minutes(60));
+    const [mine] = await listMyRegistrations(anna.actor, minutes(60));
+    expect(mine).toMatchObject({ status: 'CONFIRMED', canPay: false });
   });
 });
 

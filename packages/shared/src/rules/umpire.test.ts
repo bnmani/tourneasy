@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { umpireEventSchema } from '../schemas/umpire';
-import { applyEvents, type ScoreEvent } from './umpire';
+import { applyEvents, scoreProgress, type ScoreEvent } from './umpire';
 const rules = { bestOf: 3, pointsToWin: 21, pointsCap: 30 };
 
 let n = 0;
@@ -92,14 +92,32 @@ describe('applyEvents', () => {
     expect(applyEvents([], [point('A')], rules, 'B').serving).toBe('A');
   });
 
-  it('rejects an undo once the match is finished', () => {
+  // The match is decided at the last point, but nothing is final until it is sent to the desk, so
+  // a wrong last tap must be undoable.
+  it('undoes the last point of a decided match, which is then open again', () => {
     const r = applyEvents([], [...points('A', 42), undo()], rules);
-    expect(r.rejected).toBeTruthy();
-    expect(r.finished).toBe(true);
+    expect(r.rejected).toBeUndefined();
+    expect(r.finished).toBe(false);
     expect(r.games).toEqual([
       [21, 0],
-      [21, 0],
+      [20, 0],
     ]);
+  });
+
+  it('undoes the 21st point of a third game', () => {
+    const third = [...points('A', 21), ...points('B', 21), ...points('A', 20), point('A')];
+    const decided = applyEvents([], third, rules);
+    expect(decided.finished).toBe(true);
+    const r = applyEvents([], [...third, undo()], rules);
+    expect(r.rejected).toBeUndefined();
+    expect(r.finished).toBe(false);
+    expect(r.games).toEqual([
+      [21, 0],
+      [0, 21],
+      [20, 0],
+    ]);
+    // and the match carries on from there
+    expect(applyEvents([], [...third, undo(), point('B')], rules).games[2]).toEqual([20, 1]);
   });
 
   it('rejects a point without a side and an undo with a side', () => {
@@ -125,5 +143,38 @@ describe('umpireEventSchema', () => {
     expect(umpireEventSchema.safeParse({ id: 'a', kind: 'UNDO' }).success).toBe(true);
     expect(umpireEventSchema.safeParse({ id: 'a', kind: 'POINT' }).success).toBe(false);
     expect(umpireEventSchema.safeParse({ id: 'a', kind: 'UNDO', side: 'B' }).success).toBe(false);
+  });
+});
+
+describe('scoreProgress', () => {
+  const progress = (events: ScoreEvent[]) => scoreProgress(applyEvents([], events, rules), rules);
+
+  it('is mid-game before any game is decided', () => {
+    expect(progress([])).toEqual({ bestOf: 3, gameOver: false, matchOver: false });
+    expect(progress(points('A', 20))).toEqual({ bestOf: 3, gameOver: false, matchOver: false });
+  });
+
+  it('says a game is over at 21 with a two-point lead, before the next point starts the next game', () => {
+    const r = progress([...points('B', 8), ...points('A', 21)]);
+    expect(r).toEqual({ bestOf: 3, gameOver: true, matchOver: false });
+  });
+
+  it('is not over at 21-20', () => {
+    expect(progress([...points('A', 20), ...points('B', 20), point('A')]).gameOver).toBe(false);
+  });
+
+  it('is mid-game again once the next game has a point', () => {
+    expect(progress([...points('A', 21), point('B')]).gameOver).toBe(false);
+  });
+
+  it('says the match is over when a side has won two games, and not that a game is over', () => {
+    const r = progress([...points('A', 21), ...points('A', 21)]);
+    expect(r).toEqual({ bestOf: 3, gameOver: false, matchOver: true });
+  });
+
+  it('follows the best of 1', () => {
+    const one = { bestOf: 1, pointsToWin: 21, pointsCap: 30 };
+    const result = applyEvents([], points('B', 21), one);
+    expect(scoreProgress(result, one)).toEqual({ bestOf: 1, gameOver: false, matchOver: true });
   });
 });

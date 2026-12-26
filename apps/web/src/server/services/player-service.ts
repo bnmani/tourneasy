@@ -153,7 +153,7 @@ export async function listPlayers(actor: Actor, filters: PlayerFilters = {}) {
         JOIN "DrawEntry" de ON de."registrationId" = rp."registrationId"
         JOIN "Match" m ON m."entryAId" = de.id OR m."entryBId" = de.id
         WHERE rp."playerId" = ANY(${players.map((p) => p.id)}::uuid[])
-          AND m.status IN ('COMPLETED', 'WALKOVER', 'RETIRED')
+          AND m.status IN ('COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED')
         GROUP BY rp."playerId"`
     : [];
   const playedOf = new Map(played.map((r) => [r.playerId, Number(r.n)]));

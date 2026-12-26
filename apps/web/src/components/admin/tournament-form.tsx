@@ -46,6 +46,7 @@ export type TournamentFormValues = {
   whatsappUrl: string;
   descriptionNl: string;
   descriptionEn: string;
+  onlinePayment: 'on' | 'off';
   partnerPaymentMode: (typeof PARTNER_PAYMENT_MODES)[number];
   refundPolicy: (typeof REFUND_POLICIES)[number];
   refundPercent: string;
@@ -382,6 +383,18 @@ export function TournamentForm({
       </FormSection>
 
       <FormSection title={t('sectionPayment')}>
+        <SelectField
+          name="onlinePayment"
+          label={t('onlinePayment')}
+          hint={t('onlinePaymentHint')}
+          state={state}
+          required
+          defaultValue={values.onlinePayment ?? 'on'}
+          options={[
+            { value: 'on', label: t('onlinePaymentOn') },
+            { value: 'off', label: t('onlinePaymentOff') },
+          ]}
+        />
         <fieldset className="space-y-3" aria-describedby="bundle-hint">
           <legend className="relative flex items-center gap-1 text-sm font-medium">
             {t('bundleTitle')}

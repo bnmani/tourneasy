@@ -11,7 +11,9 @@ export const HOLD_MINUTES = 30;
 /** Hours a pair promoted from the waiting list has to pay. */
 export const PROMOTION_HOURS = 48;
 
-export const paymentsEnabled = async () => (await getGateway()) !== null;
+/** Online payment is set up for the site and switched on for this tournament. */
+export const paymentsEnabled = async (tournament: { onlinePayment: boolean }) =>
+  tournament.onlinePayment && (await getGateway()) !== null;
 
 type Db = Prisma.TransactionClient | typeof prisma;
 type FeeEvent = { discipline: Discipline; feeCents: number };

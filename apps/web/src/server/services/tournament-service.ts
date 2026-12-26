@@ -33,6 +33,7 @@ import {
 } from './permissions';
 import { assertPackageToOpen } from './pricing-service';
 import type { Actor } from './session-service';
+import { syncUmpireExpiry } from './umpire-service';
 import { createVenue } from './venue-service';
 
 // ── Queries ────────────────────────────────────────────────────────────────────────
@@ -175,6 +176,7 @@ function toData(input: ReturnType<typeof tournamentSchema.parse>) {
     contactPhone: input.contactPhone ?? null,
     whatsappUrl: input.whatsappUrl ?? null,
     description: localized(input.descriptionNl, input.descriptionEn) ?? Prisma.DbNull,
+    onlinePayment: input.onlinePayment,
     partnerPaymentMode: input.partnerPaymentMode,
     refundPolicy: input.refundPolicy,
     refundPercent: input.refundPercent,
@@ -254,6 +256,15 @@ export async function updateTournament(
     // Only admins change the tournament type; organisers manage the details.
     data: { ...toData(data), ...(isAdmin(actor) ? { type: data.type } : {}) },
   });
+  // A new end date moves the sign-in expiry of the tournament's umpires with it.
+  if (tournament.endsOn.getTime() !== before.endsOn.getTime()) await syncUmpireExpiry(id);
+  // Online payment off: nobody can pay a held place any more, so it's theirs.
+  if (!tournament.onlinePayment) {
+    await prisma.registration.updateMany({
+      where: { status: 'PENDING', holdExpiresAt: { not: null }, event: { tournamentId: id } },
+      data: { status: 'CONFIRMED', holdExpiresAt: null, confirmedAt: new Date() },
+    });
+  }
   await writeAudit(prisma, {
     actorId: actor.userId,
     action: 'tournament.update',
@@ -263,11 +274,13 @@ export async function updateTournament(
       name: before.name,
       startsOn: before.startsOn.toISOString(),
       endsOn: before.endsOn.toISOString(),
+      onlinePayment: before.onlinePayment,
     },
     after: {
       name: tournament.name,
       startsOn: tournament.startsOn.toISOString(),
       endsOn: tournament.endsOn.toISOString(),
+      onlinePayment: tournament.onlinePayment,
     },
     meta,
   });

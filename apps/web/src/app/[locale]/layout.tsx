@@ -23,11 +23,11 @@ export function generateStaticParams() {
 // Browser UI colour (mobile address bar) follows the theme's top band.
 const THEME_COLORS = {
   midnight: '#0f1e33',
-  teal: '#003135',
+  teal: '#125359',
   aqua: '#88bdbc',
   night: '#1f2623',
-  sporty: '#0e1a2e',
-  light: '#594235',
+  sporty: '#1b283b',
+  light: '#2e7ca3',
   dark: '#161a1d',
 } as const;
 

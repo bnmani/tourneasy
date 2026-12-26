@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -118,7 +118,7 @@ export function TextLink({
  * The (x) at the right end of a text box: empties it in one tap. Sits inside the box, so the
  * box needs `paddingRight: CLEAR_SPACE` while it shows.
  */
-export function ClearButton({ onPress }: { onPress: () => void }) {
+export function ClearButton({ onPress, right = 0 }: { onPress: () => void; right?: number }) {
   const colors = useColors();
   const t = useT();
   return (
@@ -127,7 +127,7 @@ export function ClearButton({ onPress }: { onPress: () => void }) {
       accessibilityLabel={t('Clear text')}
       onPress={onPress}
       hitSlop={8}
-      style={styles.clear}
+      style={[styles.clear, { right }]}
     >
       <SymbolView
         name={{ ios: 'xmark.circle.fill', android: 'cancel', web: 'cancel' }}
@@ -145,6 +145,9 @@ type FieldProps = TextInputProps & { label: string; hint?: string };
 
 export function Field({ label, hint, ...input }: FieldProps) {
   const colors = useColors();
+  const t = useT();
+  const password = !!input.secureTextEntry;
+  const [revealed, setRevealed] = useState(false);
   const clearable =
     input.editable !== false && !!input.value && !!input.onChangeText && !input.multiline;
   return (
@@ -155,14 +158,43 @@ export function Field({ label, hint, ...input }: FieldProps) {
           accessibilityLabel={label}
           placeholderTextColor={colors.muted}
           {...input}
+          // A shown password must not be capitalised or auto-corrected.
+          {...(password && {
+            secureTextEntry: !revealed,
+            autoCapitalize: 'none' as const,
+            autoCorrect: false,
+          })}
           style={[
             styles.input,
             { backgroundColor: colors.card, borderColor: colors.inputBorder, color: colors.fg },
             input.style,
-            clearable && { paddingRight: CLEAR_SPACE },
+            { paddingRight: CLEAR_SPACE * (Number(clearable) + Number(password)) || 14 },
           ]}
         />
-        {clearable ? <ClearButton onPress={() => input.onChangeText?.('')} /> : null}
+        {clearable ? (
+          <ClearButton
+            onPress={() => input.onChangeText?.('')}
+            right={password ? CLEAR_SPACE : 0}
+          />
+        ) : null}
+        {password ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={revealed ? t('Hide password') : t('Show password')}
+            onPress={() => setRevealed((v) => !v)}
+            style={styles.clear}
+          >
+            <SymbolView
+              name={
+                revealed
+                  ? { ios: 'eye.slash', android: 'visibility_off', web: 'visibility_off' }
+                  : { ios: 'eye', android: 'visibility', web: 'visibility' }
+              }
+              tintColor={colors.muted}
+              size={22}
+            />
+          </Pressable>
+        ) : null}
       </View>
       {hint ? <Hint>{hint}</Hint> : null}
     </View>

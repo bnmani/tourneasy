@@ -13,7 +13,7 @@ export default async function OpenGraphImage({ params }: { params: Promise<{ loc
   return new ImageResponse(
     <OgFrame
       eyebrow={locale === 'en' ? 'Badminton tournaments' : 'Badmintontoernooien'}
-      title={t('title').replace(/^Tourneasy — /, '')}
+      title="Tournament made easy"
       lines={[t('description')]}
       mark={markDataUrl()}
     />,

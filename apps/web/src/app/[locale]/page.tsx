@@ -1,5 +1,6 @@
 import { formatDayRange, formatFeeRange } from '@tourneasy/shared';
 import type { AppLocale } from '@tourneasy/shared/i18n';
+import { messages } from '@tourneasy/shared/i18n';
 import type { Metadata } from 'next';
 import { Bell, CalendarClock, CreditCard, Radio } from 'lucide-react';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -102,7 +103,13 @@ export default async function HomePage({ params }: Props) {
               place: f.venue ? `${f.venue.name}, ${f.venue.city}` : null,
               phase: f.phase,
               phaseLabel: tph(f.phase),
-              disciplines: f.disciplines,
+              disciplines: f.disciplines.map(
+                (d) =>
+                  (
+                    messages[locale as AppLocale]?.DisciplinesShort as
+                      Record<string, string> | undefined
+                  )?.[d] ?? d,
+              ),
               fee: formatFeeRange(f.feeFromCents, f.feeToCents, locale as AppLocale),
               logoUrl: f.logoUrl,
             }))}

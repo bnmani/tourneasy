@@ -29,6 +29,7 @@ import {
 import {
   confirmMatchResult,
   correctMatchScore,
+  rejectEarlyEnd,
   resolveDeskAlert,
 } from '../services/umpire-scoring-service';
 import { payAtDesk, setPlayerCheckIn } from '../services/checkin-service';
@@ -329,6 +330,13 @@ export async function quickResultAction(matchId: string, formData: FormData) {
 export async function quickConfirmUmpireResultAction(matchId: string, version: number) {
   return quick(async () =>
     confirmMatchResult(await actorOrThrow(), matchId, await currentRequestMeta(), version),
+  );
+}
+
+/** Desk: sends an umpire's walkover or retirement back; the match is on court again. */
+export async function quickRejectEarlyEndAction(matchId: string, version: number) {
+  return quick(async () =>
+    rejectEarlyEnd(await actorOrThrow(), matchId, await currentRequestMeta(), version),
   );
 }
 

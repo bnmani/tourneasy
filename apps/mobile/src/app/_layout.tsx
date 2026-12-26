@@ -97,7 +97,8 @@ export default function RootLayout() {
                 <Stack.Screen name="(app)" />
                 <Stack.Screen name="(auth)" />
                 <Stack.Screen name="tournaments" />
-                <Stack.Screen name="umpire" />
+                {/* A swipe must not drop an umpire out of umpire mode; sign-in allows it. */}
+                <Stack.Screen name="umpire" options={{ gestureEnabled: false }} />
               </ThemedStack>
             </WhenSessionReady>
           </AppLockProvider>

@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils';
 import {
   quickConfirmUmpireResultAction,
   quickCorrectUmpireScoreAction,
+  quickRejectEarlyEndAction,
   quickResolveAlertAction,
 } from '@/server/actions/match-actions';
 import type { deskAlerts, umpireDeskReview } from '@/server/services/umpire-scoring-service';
@@ -43,7 +44,7 @@ export async function UmpireReview({
       {games.map((g) => (
         <span
           key={g}
-          className="w-12 rounded-md border px-1 py-1.5 text-center text-sm tabular-nums"
+          className="h-9 w-12 shrink-0 rounded-md border px-1 py-1.5 text-center text-sm tabular-nums"
         >
           {list[g - 1]?.[side === 'A' ? 0 : 1] ?? ''}
         </span>
@@ -54,17 +55,92 @@ export async function UmpireReview({
     <div className="flex items-center gap-2 text-xs text-muted-foreground">
       <span className="flex-1">{t('umpire.player')}</span>
       {games.map((g) => (
-        <span key={g} className="w-12 text-center whitespace-nowrap">
+        <span key={g} className="w-12 shrink-0 text-center whitespace-nowrap">
           {t('game', { number: g })}
         </span>
       ))}
     </div>
   );
+  const early = review.early;
+  const log = (
+    <section className="space-y-1 text-sm" aria-label={t('umpire.changeLog')}>
+      <h3 className="text-xs font-semibold text-muted-foreground">{t('umpire.changeLog')}</h3>
+      {review.changeLog.map((entry, i) => {
+        const time = formatTime(entry.at, locale);
+        return (
+          <p key={i}>
+            {entry.kind === 'sent'
+              ? t(
+                  !early
+                    ? 'umpire.sentFinal'
+                    : early.outcome === 'WALKOVER'
+                      ? 'umpire.sentWalkover'
+                      : early.outcome === 'DISQUALIFIED'
+                        ? 'umpire.sentDisqualified'
+                        : 'umpire.sentRetirement',
+                  { time, name: entry.by },
+                )
+              : entry.kind === 'correct'
+                ? t('umpire.logCorrect', {
+                    time,
+                    name: entry.by,
+                    before: scoreText(entry.before ?? []),
+                    after: scoreText(entry.after ?? []),
+                    reason: entry.reason ?? '',
+                  })
+                : t('umpire.logConfirmed', { time, name: entry.by })}
+          </p>
+        );
+      })}
+      {!early && !review.corrected && (
+        <p className="text-muted-foreground">{t('umpire.noChanges')}</p>
+      )}
+    </section>
+  );
+  const waiting = (
+    <p className="inline-flex rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-background">
+      {t('umpire.waitingForDesk')}
+    </p>
+  );
+  // A walkover or retirement: nothing to rescore, the desk confirms it or sends it back.
+  if (early) {
+    const name = names[early.winner];
+    return (
+      <div className="space-y-3 border-t pt-3">
+        {waiting}
+        <p className="rounded-md border-2 p-2 font-semibold">
+          {early.outcome === 'WALKOVER'
+            ? t('umpire.earlyWalkover', { name })
+            : early.outcome === 'DISQUALIFIED'
+              ? review.umpire.games.length
+                ? t('umpire.earlyDisqualified', { name, score: scoreText(review.umpire.games) })
+                : t('umpire.earlyDisqualifiedNoScore', { name })
+              : t('umpire.earlyRetirement', { name, score: scoreText(review.umpire.games) })}
+        </p>
+        {log}
+        <div className="flex flex-wrap justify-end gap-2">
+          <QuickButton
+            size="sm"
+            variant="outline"
+            action={quickRejectEarlyEndAction.bind(null, matchId, review.version)}
+            confirm={t('umpire.sendBackQuestion')}
+          >
+            {t('umpire.sendBack')}
+          </QuickButton>
+          <QuickButton
+            size="sm"
+            action={quickConfirmUmpireResultAction.bind(null, matchId, review.version)}
+            confirm={t('umpire.confirmEarly', { name })}
+          >
+            {t('umpire.confirmResult')}
+          </QuickButton>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="space-y-3 border-t pt-3">
-      <p className="inline-flex rounded-full bg-foreground px-2.5 py-0.5 text-xs font-bold text-background">
-        {t('umpire.waitingForDesk')}
-      </p>
+      {waiting}
       <section className="space-y-1.5" aria-label={t('umpire.entryHeading')}>
         <h3 className="text-xs font-semibold text-muted-foreground">
           {t('umpire.entryHeading')}
@@ -83,28 +159,7 @@ export async function UmpireReview({
           {row('B', review.games)}
         </section>
       )}
-      <section className="space-y-1 text-sm" aria-label={t('umpire.changeLog')}>
-        <h3 className="text-xs font-semibold text-muted-foreground">{t('umpire.changeLog')}</h3>
-        {review.changeLog.map((entry, i) => {
-          const time = formatTime(entry.at, locale);
-          return (
-            <p key={i}>
-              {entry.kind === 'sent'
-                ? t('umpire.sentFinal', { time, name: entry.by })
-                : entry.kind === 'correct'
-                  ? t('umpire.logCorrect', {
-                      time,
-                      name: entry.by,
-                      before: scoreText(entry.before ?? []),
-                      after: scoreText(entry.after ?? []),
-                      reason: entry.reason ?? '',
-                    })
-                  : t('umpire.logConfirmed', { time, name: entry.by })}
-            </p>
-          );
-        })}
-        {!review.corrected && <p className="text-muted-foreground">{t('umpire.noChanges')}</p>}
-      </section>
+      {log}
       <details className="rounded-md border p-2">
         <summary className="cursor-pointer text-sm font-medium">{t('umpire.correctScore')}</summary>
         <ScoreForm id={formId} save={quickCorrectUmpireScoreAction.bind(null, matchId)}>

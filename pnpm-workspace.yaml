@@ -18,10 +18,21 @@ overrides:
   '@typescript-eslint/typescript-estree>minimatch': '>=11.0.1'
   # Dependabot #18 (GHSA-g3hv-75wg-m249): minimatch >=7 <11.0.1 is vulnerable. Dev/build tooling only
   # (Expo CLI, Jest, ESLint). Range-scoped so the old minimatch 3.x used by eslint is left alone.
-  'minimatch@>=7.0.0 <11.0.1': '>=11.0.1'
+  'minimatch@>=7.0.0 <11.0.10': '>=11.0.10'
   # Dependabot #17 (GHSA-3g3m-2fjr-6pw4): glob >=9 <=14.0.1 is vulnerable. Range-scoped so glob 7.x
   # (used by istanbul/jest) is not forced onto the new major.
   'glob@>=9.0.0 <14.0.2': '>=14.0.2'
+  # Dependabot #22/#23/#24 (GHSA-ghv9-86vm-4v8m and related): cross-spawn 7.0.x/7.1.0 command and argument
+  # injection on Windows. Pulled in by Expo's build tools (dev/build only, never in the app or the site).
+  'cross-spawn@>=7.0.0 <7.1.1': '^7.1.1'
+  # Dependabot #20 (GHSA-w73w-hhm4-q25p): node-forge <=1.4.3.
+  'node-forge@<1.4.4': '>=1.4.4'
+  # Dependabot #19 (GHSA-3924-r96c-gp9w): minimatch 11.0.6 to 11.0.9, so the line above now asks for >=11.0.10.
+  # Dependabot #26: vite 8.3.0 to 8.3.6 dev server permits remote code execution. Pulled in by vitest
+  # (tests only, never in the app or the site).
+  'vite@>=8.3.0 <8.3.7': '~8.3.7'
+  # Dependabot #27: semver 6.0.0 to 6.3.1 ReDoS in range parsing. Pulled in by Babel (build tooling only).
+  'semver@>=6.0.0 <6.3.2': '^6.3.2'
 
 # Dependencies allowed to run install scripts (pnpm 11).
 allowBuilds:
@@ -41,3 +52,6 @@ minimumReleaseAgeExclude:
   - expo-file-system@58.0.15
   - expo-notifications@58.1.10
   - expo-sharing@58.0.24
+
+# Hostinger runs its own pnpm version through corepack; do not fail the deploy over that.
+pmOnFail: warn

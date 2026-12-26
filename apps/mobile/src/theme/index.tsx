@@ -68,47 +68,47 @@ function outlines(hex: string, opacity: number) {
  * same in every theme; only the colours change.
  */
 
-/** Sporty: midnight blue with court-navy cards, lime for action and orange for live. */
+/** Sporty: midnight navy with blue-slate cards, a mint accent and live badge, and gold buttons. */
 const sporty: Colors = {
   dark: true,
-  bg: '#0e1a2e',
-  fg: '#f4f6f0',
-  card: '#1b2b47',
-  muted: '#38fcff',
-  ...outlines('#f4f6f0', 0.89),
-  primary: '#c8f135',
+  bg: '#0b1626',
+  fg: '#ffffff',
+  card: '#233b57',
+  muted: '#ffffff',
+  ...outlines('#000000', 1),
+  primary: '#9dffac',
   primaryFg: '#0e1a2e',
-  button: '#c8f135',
+  button: '#cba052',
   buttonFg: '#0e1a2e',
-  live: '#ff7a3d',
+  live: '#9dffac',
   liveFg: '#0e1a2e',
   destructive: '#ff8a7a',
   scrim: 'rgba(0, 0, 0, 0.6)',
-  hero: '#0e1a2e',
-  heroFg: '#f4f6f0',
-  heroMuted: '#38fcff',
+  hero: '#1b283b',
+  heroFg: '#ffffff',
+  heroMuted: '#ffffff',
   ...shadows('#000000', 1),
 };
 
-/** Light: warm cream with stone cards, black text and walnut labels and buttons. */
+/** Light: pale sky with light-blue cards, slate labels and buttons, and an orange live badge. */
 const light: Colors = {
   dark: false,
-  bg: '#f8ebdd',
-  fg: '#000000',
-  card: '#d2cec6',
-  muted: '#594235',
-  ...outlines('#293541', 0.85),
-  primary: '#594235',
-  primaryFg: '#edeae3',
-  button: '#594235',
+  bg: '#e6f3ff',
+  fg: '#393a3c',
+  card: '#b3ddf2',
+  muted: '#2c3e50',
+  ...outlines('#2c3e50', 1),
+  primary: '#2c3e50',
+  primaryFg: '#ffffff',
+  button: '#2c3e50',
   buttonFg: '#ffffff',
-  live: '#ff7a3d',
-  liveFg: '#0d0d0d',
+  live: '#ff8a05',
+  liveFg: '#050505',
   destructive: '#a3402e',
   scrim: 'rgba(41, 53, 65, 0.45)',
-  hero: '#f8ebdd',
+  hero: '#2e7ca3',
   heroFg: '#000000',
-  heroMuted: '#594235',
+  heroMuted: '#000000',
   ...shadows('#293541', 0.41),
 };
 

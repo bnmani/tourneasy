@@ -167,15 +167,23 @@ describe('feedback rules (Oct 2026)', () => {
     ).toBe(true);
   });
 
-  it('hybrid round robin + knockout needs odd matches and a knockout size', () => {
+  it('hybrid round robin + knockout needs an allowed number of matches and a knockout size', () => {
     const hybrid = { discipline: 'HD', fee: '10', drawType: 'HYBRID_ROUND_ROBIN_KNOCKOUT' };
     const missing = eventSchema.safeParse(hybrid);
     expect(!missing.success && fieldErrors(missing.error)).toMatchObject({
       matchesPerEntry: 'required',
       knockoutSize: 'required',
     });
-    const even = eventSchema.safeParse({ ...hybrid, matchesPerEntry: '4', knockoutSize: '16' });
-    expect(!even.success && fieldErrors(even.error).matchesPerEntry).toBe('oddMatches');
+    const tooMany = eventSchema.safeParse({
+      ...hybrid,
+      matchesPerEntry: '10',
+      knockoutSize: '16',
+    });
+    expect(!tooMany.success && fieldErrors(tooMany.error).matchesPerEntry).toBe('invalid');
+    for (const n of [2, 4, 6, 8]) {
+      const few = eventSchema.parse({ ...hybrid, matchesPerEntry: String(n), knockoutSize: '16' });
+      expect(few.matchesPerEntry).toBe(n);
+    }
     const tooFew = eventSchema.safeParse({
       ...hybrid,
       matchesPerEntry: '5',

@@ -140,7 +140,7 @@ export function AppLockProvider({ children }: { children: ReactNode }) {
               <Image
                 accessibilityLabel={t('Tourneasy logo')}
                 source={require('../../assets/brand/logo-transparent.png')}
-                style={[styles.logo, !colors.dark && { tintColor: colors.fg }]}
+                style={styles.logo}
                 resizeMode="contain"
               />
               <Text style={[styles.title, { color: colors.fg }]}>{t('Tourneasy is locked')}</Text>
@@ -163,7 +163,7 @@ const styles = StyleSheet.create({
     gap: 16,
     padding: 24,
   },
-  logo: { width: 220, height: 147 },
+  logo: { width: 220, height: 143 },
   title: { fontSize: 22, fontFamily: font.display },
   button: { alignSelf: 'stretch', marginTop: 24 },
 });

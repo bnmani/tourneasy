@@ -60,7 +60,15 @@ const shareSelect = {
           feeCents: true,
           ageCategory: { select: { code: true, name: true } },
           levelClass: { select: { code: true } },
-          tournament: { select: { id: true, name: true, partnerPaymentMode: true, endsOn: true } },
+          tournament: {
+            select: {
+              id: true,
+              name: true,
+              partnerPaymentMode: true,
+              endsOn: true,
+              onlinePayment: true,
+            },
+          },
         },
       },
     },
@@ -94,6 +102,7 @@ export async function createCheckout(actor: Actor, input: unknown, now = new Dat
   if (tournamentIds.size !== 1)
     throw new AppError('validation', { fields: { participantIds: 'invalid' } });
   const tournament = shares[0]!.registration.event.tournament;
+  if (!tournament.onlinePayment) throw new AppError('paymentsUnavailable');
 
   // Re-opening the payment window reuses the open order for the same shares.
   const open = await prisma.order.findFirst({

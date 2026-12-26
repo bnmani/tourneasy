@@ -49,6 +49,9 @@ export function ScoreForm({
       id={id}
       className="space-y-2"
       onSubmit={(e) => {
+        // A button with its own action (retirement) submits this form's scores to that action.
+        const submitter = (e.nativeEvent as SubmitEvent).submitter;
+        if (submitter?.hasAttribute('data-own-action')) return;
         e.preventDefault();
         const data = new FormData(e.currentTarget);
         run(() => save(data));
@@ -150,6 +153,39 @@ export function CheckInToggle({
       <ErrorLine error={error} />
       {footer}
     </div>
+  );
+}
+
+/** A form that saves in place and empties itself once saved; a refusal keeps what was typed. */
+export function QuickForm({
+  action,
+  className,
+  children,
+}: {
+  action: (data: FormData) => Promise<QuickResult>;
+  className?: string;
+  children: ReactNode;
+}) {
+  const { error, pending, run } = useQuick();
+  return (
+    <form
+      className="space-y-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const data = new FormData(form);
+        run(async () => {
+          const result = await action(data);
+          if (result.ok) form.reset();
+          return result;
+        });
+      }}
+    >
+      <fieldset disabled={pending} className={className}>
+        {children}
+      </fieldset>
+      <ErrorLine error={error} />
+    </form>
   );
 }
 

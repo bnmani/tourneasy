@@ -34,7 +34,7 @@ import type { Actor } from './session-service';
 import { notifyMatchOnCourt } from './push-service';
 
 type Tx = Prisma.TransactionClient;
-const DONE = ['COMPLETED', 'WALKOVER', 'RETIRED', 'BYE'] as const;
+const DONE = ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED', 'BYE'] as const;
 
 async function loadMatch(matchId: string, db: Tx | typeof prisma = prisma) {
   const m = await db.match.findUnique({
@@ -179,7 +179,11 @@ async function assertFollowUpOpen(tx: Tx, matchId: string | null) {
 async function finish(
   tx: Tx,
   m: MatchForResult,
-  outcome: { winner: 'A' | 'B'; status: 'COMPLETED' | 'WALKOVER' | 'RETIRED'; games: Game[] },
+  outcome: {
+    winner: 'A' | 'B';
+    status: 'COMPLETED' | 'WALKOVER' | 'RETIRED' | 'DISQUALIFIED';
+    games: Game[];
+  },
   actor: Actor,
   meta: RequestMeta,
 ) {
@@ -298,6 +302,21 @@ export async function recordRetirement(
   const { games } = parseInput(gamesSchema, input);
   await prisma.$transaction((tx) =>
     finish(tx, m, { winner, status: 'RETIRED', games: games as Game[] }, actor, meta),
+  );
+}
+
+/** The Referee disqualified one side: the other side wins and the score so far is kept. */
+export async function recordDisqualification(
+  actor: Actor,
+  matchId: string,
+  input: unknown,
+  meta: RequestMeta,
+) {
+  const m = await authorise(actor, matchId);
+  const { winner } = parseInput(sideSchema, input);
+  const { games } = parseInput(gamesSchema, input);
+  await prisma.$transaction((tx) =>
+    finish(tx, m, { winner, status: 'DISQUALIFIED', games: games as Game[] }, actor, meta),
   );
 }
 
@@ -428,6 +447,7 @@ const standingSelect = {
   stage: true,
   name: true,
   groupNumber: true,
+  event: { select: { bestOf: true, pointsToWin: true, pointsCap: true } },
   entries: { orderBy: { position: 'asc' }, select: { id: true, registrationId: true, seed: true } },
   matches: {
     select: {
@@ -443,7 +463,7 @@ const standingSelect = {
 type StandingDraw = Prisma.DrawGetPayload<{ select: typeof standingSelect }>;
 
 /** Standings of an all-play-all draw (group, round robin or hybrid) by draw entry. */
-export function drawStandings(draw: StandingDraw, bestOf = 3): Standing[] {
+export function drawStandings(draw: StandingDraw): Standing[] {
   const real = draw.entries.filter((e) => e.registrationId).map((e) => e.id);
   const results: ResultForStandings[] = draw.matches
     .filter((m) => m.winnerEntryId && m.entryAId && m.entryBId && m.status !== 'BYE')
@@ -453,8 +473,9 @@ export function drawStandings(draw: StandingDraw, bestOf = 3): Standing[] {
       winner: m.winnerEntryId,
       games: m.sets.map((s) => [s.scoreA, s.scoreB] as Game),
       walkover: m.status === 'WALKOVER',
+      early: m.status === 'RETIRED' || m.status === 'DISQUALIFIED',
     }));
-  return standings(real, results, { bestOf, pointsToWin: 21 });
+  return standings(real, results, draw.event);
 }
 
 async function eventForStage(actor: Actor, eventId: string) {
@@ -576,7 +597,7 @@ export async function createKnockoutFromGroups(actor: Actor, eventId: string, me
   let seedCount: number;
   if (event.drawType === 'GROUPS_KNOCKOUT') {
     const per = event.advancePerGroup ?? 2;
-    const tables = draws.map((d) => ({ d, rows: drawStandings(d, event.bestOf) }));
+    const tables = draws.map((d) => ({ d, rows: drawStandings(d) }));
     // All group winners first (A1, B1, …), then all runners-up (A2, B2, …).
     qualifiers = [];
     for (let place = 0; place < per; place++) {
@@ -588,7 +609,7 @@ export async function createKnockoutFromGroups(actor: Actor, eventId: string, me
     seedCount = draws.length;
   } else {
     const d = draws[0]!;
-    const rows = drawStandings(d, event.bestOf);
+    const rows = drawStandings(d);
     const size = Math.min(
       event.knockoutSize ?? 16,
       2 ** Math.floor(Math.log2(Math.max(2, rows.length))),
@@ -621,7 +642,7 @@ export async function createKnockoutFromGroups(actor: Actor, eventId: string, me
 }
 
 /** Match states that mean something was played or is being played (a stage can't go then). */
-const PLAYED = ['COMPLETED', 'WALKOVER', 'RETIRED', 'IN_PROGRESS'] as const;
+const PLAYED = ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED', 'IN_PROGRESS'] as const;
 
 /**
  * Removes the knockout stage (D99), e.g. after a group result was corrected: only while none
@@ -765,7 +786,7 @@ export async function eventPodium(eventId: string) {
   if (draws.length === 1 && event.drawType === 'ROUND_ROBIN') {
     const d = draws[0]!;
     if (d.matches.some((m) => !DONE.includes(m.status as never))) return null;
-    const rows = drawStandings(d, event.bestOf);
+    const rows = drawStandings(d);
     const at = (i: number) => name(d.entries.find((e) => e.id === rows[i]?.id));
     return { first: at(0), second: at(1), third: thirds([at(2)]) };
   }
@@ -777,7 +798,7 @@ export async function playerHistory(playerId: string, take = 30) {
   const mine = { registration: { participants: { some: { playerId, active: true } } } };
   const matches = await prisma.match.findMany({
     where: {
-      status: { in: ['COMPLETED', 'WALKOVER', 'RETIRED'] },
+      status: { in: ['COMPLETED', 'WALKOVER', 'RETIRED', 'DISQUALIFIED'] },
       draw: { status: { not: 'DRAFT' } },
       OR: [{ entryA: mine }, { entryB: mine }],
     },
@@ -858,6 +879,7 @@ export async function playerHistory(playerId: string, take = 30) {
       won,
       walkover: m.status === 'WALKOVER',
       retired: m.status === 'RETIRED',
+      disqualified: m.status === 'DISQUALIFIED',
       score: m.sets
         .map((s) => (iAmA ? `${s.scoreA}-${s.scoreB}` : `${s.scoreB}-${s.scoreA}`))
         .join(', '),

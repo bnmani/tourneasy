@@ -22,8 +22,9 @@ export type ApplyResult = {
  *
  * Replay contract: the caller replays the full stored event log from `[]` on every call. An
  * undo can only remove points present in `events`, so it cannot reach points already in
- * `current`; with no such point it is rejected as `nothingToUndo`. Undo is also rejected once
- * the match is finished. The rally winner serves next; `initialServing` is the server before
+ * `current`; with no such point it is rejected as `nothingToUndo`. A decided match can still be
+ * undone: nothing is final until the umpire sends it to the desk, and the server refuses every
+ * event after that. The rally winner serves next; `initialServing` is the server before
  * the first point and defaults to 'A' only when omitted. `event.id` is not used for
  * deduplication; that is the caller's job. Processing stops at the first rejected event.
  */
@@ -56,7 +57,6 @@ export function applyEvents(
       scored.push(event.side);
     } else {
       if (event.side) return state('undoHasSide');
-      if (isFinished()) return state('matchFinished');
       const side = scored.pop();
       const game = games[games.length - 1];
       if (!side || !game) return state('nothingToUndo');
@@ -65,4 +65,22 @@ export function applyEvents(
     }
   }
   return state();
+}
+
+export type ScoreProgress = {
+  bestOf: number;
+  /** The last game is decided but the match is not: the next point starts the next game. */
+  gameOver: boolean;
+  /** The match is decided and can be sent to the desk. */
+  matchOver: boolean;
+};
+
+/** What the umpire's screen needs to say about a replayed score besides the numbers. */
+export function scoreProgress(result: ApplyResult, rules: ScoringRules): ScoreProgress {
+  const last = result.games[result.games.length - 1];
+  return {
+    bestOf: rules.bestOf,
+    gameOver: !result.finished && last !== undefined && gameWinner(last, rules) !== null,
+    matchOver: result.finished,
+  };
 }

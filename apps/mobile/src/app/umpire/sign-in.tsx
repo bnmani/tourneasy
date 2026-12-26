@@ -1,6 +1,6 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { router, useFocusEffect, useNavigation } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { UButton, UHeader, UScreen, UText, usePalette } from '@/components/umpire-ui';
@@ -11,7 +11,14 @@ import { useUmpire } from '@/lib/umpire-session';
 import { font } from '@/theme';
 
 const PIN_LENGTH = 6;
-const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'back'] as const;
+// Fixed rows: wrapping by width left only two keys per row on narrow phones.
+const KEY_ROWS = [
+  ['1', '2', '3'],
+  ['4', '5', '6'],
+  ['7', '8', '9'],
+  ['clear', '0', 'back'],
+] as const;
+type Key = (typeof KEY_ROWS)[number][number];
 
 export default function UmpireSignInScreen() {
   const t = useT();
@@ -23,6 +30,16 @@ export default function UmpireSignInScreen() {
   const [scanning, setScanning] = useState(false);
   const [permission, requestPermission] = useCameraPermissions();
   const handled = useRef(false);
+  const navigation = useNavigation();
+
+  // From the sign-in screen, one step back is out of umpire mode.
+  useFocusEffect(
+    useCallback(() => {
+      const app = navigation.getParent();
+      app?.setOptions({ gestureEnabled: true });
+      return () => app?.setOptions({ gestureEnabled: false });
+    }, [navigation]),
+  );
 
   const fail = (e: unknown) => {
     if (e instanceof ApiError && e.status === 429) setError(t('Too many tries. Wait a moment.'));
@@ -77,7 +94,7 @@ export default function UmpireSignInScreen() {
     else setError(t('Allow the camera to scan the QR code, or enter the PIN.'));
   };
 
-  const press = (key: (typeof KEYS)[number]) => {
+  const press = (key: Key) => {
     if (key === 'clear') setPin('');
     else if (key === 'back') setPin((v) => v.slice(0, -1));
     else setPin((v) => (v.length < PIN_LENGTH ? v + key : v));
@@ -128,24 +145,30 @@ export default function UmpireSignInScreen() {
         ))}
       </View>
       <View style={styles.keys}>
-        {KEYS.map((key) => (
-          <Pressable
-            key={key}
-            accessibilityRole="button"
-            accessibilityLabel={key === 'clear' ? t('Clear') : key === 'back' ? t('Delete') : key}
-            onPress={() => press(key)}
-            style={[styles.key, { borderColor: p.border }]}
-          >
-            <Text
-              style={{
-                color: key === 'clear' ? p.accent : p.fg,
-                fontSize: key === 'clear' ? 14 : 22,
-                fontFamily: font.medium,
-              }}
-            >
-              {key === 'clear' ? t('Clear') : key === 'back' ? '⌫' : key}
-            </Text>
-          </Pressable>
+        {KEY_ROWS.map((row) => (
+          <View key={row[0]} testID="keypad-row" style={styles.keyRow}>
+            {row.map((key) => (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  key === 'clear' ? t('Clear') : key === 'back' ? t('Delete') : key
+                }
+                onPress={() => press(key)}
+                style={[styles.key, { borderColor: p.border }]}
+              >
+                <Text
+                  style={{
+                    color: key === 'clear' ? p.accent : p.fg,
+                    fontSize: key === 'clear' ? 14 : 22,
+                    fontFamily: font.medium,
+                  }}
+                >
+                  {key === 'clear' ? t('Clear') : key === 'back' ? '⌫' : key}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         ))}
       </View>
       {error ? <UText muted>{error}</UText> : null}
@@ -174,9 +197,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pinText: { fontSize: 30, fontFamily: font.bold },
-  keys: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  keys: { gap: 10 },
+  keyRow: { flexDirection: 'row', gap: 10 },
   key: {
-    width: '31.5%',
+    flex: 1,
     height: 56,
     borderWidth: 1,
     borderRadius: 12,

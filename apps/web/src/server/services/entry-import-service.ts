@@ -20,7 +20,8 @@ import type { RequestMeta } from '../lib/request-meta';
 import { parseInput } from '../lib/validation';
 import { looksLikeXlsx, readXlsx, toXlsx } from '../lib/xlsx';
 import { assertCan, assertCanManageTournament } from './permissions';
-import { namesakes, resolvePlayer, type PlayerSpec } from './player-resolve';
+import { nameKey } from './player-service';
+import { namesakes, resolvePlayer, type PlayerSpec, type Resolved } from './player-resolve';
 import {
   ACTIVE,
   activeCounts,
@@ -63,6 +64,8 @@ export type EntryRowLog = {
   newPlayers: string[];
   field?: string;
   error?: string;
+  /** Member numbers of existing players with the same name (error "nameExists"). */
+  existing?: string[];
 };
 
 export type EntryImportResult = {
@@ -245,6 +248,34 @@ async function createEntry(
   }
 }
 
+/**
+ * Finds the player, or creates them. A new player with the name of an existing one is not
+ * created, so a repeated upload cannot fill the site with duplicates: the row is skipped with
+ * the existing member numbers, to be put in the file (D82).
+ */
+async function resolveOrWarn(
+  spec: PlayerSpec,
+  made: Map<string, PlayerRow>,
+): Promise<Resolved | { ok: false; field: 'name'; error: 'nameExists'; existing: string[] }> {
+  const found = await resolvePlayer(spec, { create: false });
+  if (found.ok || spec.memberNumber || found.error !== 'playerNotFound') return found;
+  // Created earlier in this same file (a player in two categories): the same person.
+  const key = nameKey(spec.firstName, spec.lastNamePrefix, spec.lastName);
+  const again = key ? made.get(key) : undefined;
+  if (again) return { ok: true, player: again, created: false };
+  const same = await namesakes(spec);
+  if (same.length > 0)
+    return {
+      ok: false,
+      field: 'name',
+      error: 'nameExists',
+      existing: same.map((p) => p.memberNumber),
+    };
+  const created = await resolvePlayer(spec, { create: true });
+  if (created.ok && created.created && key) made.set(key, created.player);
+  return created;
+}
+
 type Planned = { line: number; event: EventRow; player: PlayerSpec; partner: PlayerSpec | null };
 
 export async function importTournamentEntries(
@@ -290,10 +321,11 @@ export async function importTournamentEntries(
     field: string,
     error: string,
     newPlayers: string[] = [],
+    existing?: string[],
   ) => {
     result.errors.push({ line, field, error });
     result.skipped += 1;
-    result.rows.push({ line, name, outcome: 'skipped', newPlayers, field, error });
+    result.rows.push({ line, name, outcome: 'skipped', newPlayers, field, error, existing });
   };
 
   // Rows → entries. In the participants export a partner has its own row (role PARTNER) right
@@ -321,18 +353,19 @@ export async function importTournamentEntries(
     planned.push({ line, event, player, partner: specFrom(row, 'partner') });
   }
 
+  const made = new Map<string, PlayerRow>();
   for (const plan of planned) {
     const name = [nameOf(plan.player), nameOf(plan.partner)].filter(Boolean).join(' / ');
     const newPlayers: string[] = [];
-    const p1 = await resolvePlayer(plan.player, { create: true });
+    const p1 = await resolveOrWarn(plan.player, made);
     if (!p1.ok) {
-      fail(plan.line, name, p1.field, p1.error);
+      fail(plan.line, name, p1.field, p1.error, [], 'existing' in p1 ? p1.existing : undefined);
       continue;
     }
     if (p1.created) newPlayers.push(p1.player.memberNumber);
     let partner: PlayerRow | null = null;
     if (plan.partner) {
-      const p2 = await resolvePlayer(plan.partner, { create: true });
+      const p2 = await resolveOrWarn(plan.partner, made);
       if (!p2.ok) {
         fail(
           plan.line,
@@ -340,6 +373,7 @@ export async function importTournamentEntries(
           `partner${p2.field[0]!.toUpperCase()}${p2.field.slice(1)}`,
           p2.error === 'playerNotFound' ? 'partnerNotFound' : p2.error,
           newPlayers,
+          'existing' in p2 ? p2.existing : undefined,
         );
         continue;
       }

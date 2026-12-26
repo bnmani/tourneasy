@@ -41,6 +41,7 @@ export async function HistoryList({ rows, locale }: { rows: Row[]; locale: AppLo
           <span className="tabular-nums">
             {r.walkover ? t('walkover') : r.score}
             {r.retired && ` (${t('retired')})`}
+            {r.disqualified && ` (${t('disqualified')})`}
           </span>
         </li>
       ))}

@@ -60,8 +60,8 @@ export const DRAW_TYPES = [
   'HYBRID_ROUND_ROBIN_KNOCKOUT',
 ] as const;
 
-/** Hybrid round robin + knock-out: each entry plays this many random opponents (odd numbers). */
-export const MATCHES_PER_ENTRY_OPTIONS = [3, 5, 7, 9] as const;
+/** Hybrid round robin + knock-out: each entry plays this many random opponents. */
+export const MATCHES_PER_ENTRY_OPTIONS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
 /** …after which the best N of the overall ranking go to the knock-out stage. */
 export const KNOCKOUT_SIZE_OPTIONS = [4, 8, 16, 32] as const;
 
@@ -257,6 +257,11 @@ export const tournamentSchema = z
     ),
     descriptionNl: optionalText(5000),
     descriptionEn: optionalText(5000),
+    /** "off": the organiser collects the entry fees; nothing is paid on the site. */
+    onlinePayment: z
+      .enum(['on', 'off'])
+      .default('on')
+      .transform((v) => v === 'on'),
     partnerPaymentMode: z.enum(PARTNER_PAYMENT_MODES).default('EACH_PAYS_OWN_SHARE'),
     refundPolicy: z.enum(REFUND_POLICIES).default('ADMIN_APPROVAL'),
     refundPercent: z.coerce
@@ -353,7 +358,7 @@ export const eventSchema = z
     drawType: z.enum(DRAW_TYPES),
     groupSize: optionalInt(3, 8),
     advancePerGroup: optionalInt(1, 4),
-    matchesPerEntry: optionalInt(3, 9),
+    matchesPerEntry: optionalInt(2, 9),
     knockoutSize: optionalInt(4, 32),
     bestOf: z.coerce
       .number()

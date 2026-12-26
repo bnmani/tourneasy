@@ -1,0 +1,1 @@
+ALTER TABLE "Tournament" ADD COLUMN "onlinePayment" BOOLEAN NOT NULL DEFAULT true;
