@@ -4,11 +4,13 @@ import { centsToEuroInput, type LocalizedText } from '@tourneasy/shared';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
+import { CourtBookingForm } from '@/components/admin/court-plan-save';
 import { OrganiserForm } from '@/components/admin/organiser-form';
 import { QuickButton, QuickForm } from '@/components/desk/quick-buttons';
 import { TournamentForm } from '@/components/admin/tournament-form';
 import { Badge, PageHeader, StatusNotice } from '@/components/admin/ui';
 import { Button } from '@/components/ui/button';
+import { Link } from '@/i18n/navigation';
 import { firstParam, pageLocale, type SearchParams } from '@/lib/page';
 import {
   removeOrganiserAction,
@@ -21,6 +23,7 @@ import {
 } from '@/server/actions/admin-actions';
 import { requirePortal } from '@/server/auth/web';
 import { isAppError } from '@/server/lib/errors';
+import { getCourtPlan } from '@/server/services/court-plan-service';
 import { tournamentLogo } from '@/server/services/logo-service';
 import { MAX_SPONSORS, tournamentSponsors } from '@/server/services/sponsor-service';
 import { getTournament } from '@/server/services/tournament-service';
@@ -50,6 +53,14 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
   const isAdmin = actor.roles.includes('ADMIN');
   const logo = await tournamentLogo(tournament.id);
   const sponsors = await tournamentSponsors(tournament.id);
+  const {
+    id: planId,
+    dates,
+    defaults,
+    maxCourts,
+    plan,
+    categories,
+  } = await getCourtPlan(actor, tournament.id, locale);
   const description = (tournament.description ?? null) as LocalizedText | null;
 
   return (
@@ -275,6 +286,38 @@ export default async function TournamentSettingsPage({ params, searchParams }: P
           </ul>
         )}
         {isAdmin && <OrganiserForm locale={locale} tournamentId={tournament.id} />}
+      </section>
+
+      <section
+        id="bookings"
+        aria-labelledby="bookings-title"
+        className="scroll-mt-24 space-y-4 rounded-lg border bg-card p-4 sm:p-6"
+      >
+        <div className="space-y-1">
+          <h2 id="bookings-title" className="text-lg font-semibold">
+            {t('courtPlan.title')}
+          </h2>
+          <p className="text-sm text-muted-foreground">{t('courtPlan.intro')}</p>
+          <p className="text-sm">
+            <Link
+              href={`/admin/court-hours?tournament=${tournament.id}`}
+              className="underline underline-offset-4"
+            >
+              {t('courtPlan.checkInCourtHours')}
+            </Link>
+          </p>
+        </div>
+        <CourtBookingForm
+          key={JSON.stringify([dates, defaults])}
+          setup={{
+            id: planId,
+            dates,
+            defaults,
+            maxCourts,
+            plan,
+            categories: categories.map(({ id: eventId, name }) => ({ id: eventId, name })),
+          }}
+        />
       </section>
 
       <h2 id="edit" className="pt-2 text-lg font-semibold">

@@ -8,7 +8,16 @@ import {
   amsterdamLocalToUtc,
   amsterdamToday,
   applyEvents,
+  bookedCourts,
+  courtPlanSchema,
   defaultRestMinutes,
+  EMPTY_COURT_PLAN,
+  firstCourts,
+  isKnockoutMatch,
+  outOfOrder,
+  outsideBooking,
+  planDays,
+  planForDates,
   slotMinutes,
   utcToAmsterdamLocal,
   checkedInFor,
@@ -17,6 +26,8 @@ import {
   proposeSchedule,
   restConflicts,
   rulesForMatch,
+  type CourtPlan,
+  type ScheduleDay as PlanDay,
   type FixedSlot,
   type Game,
   type ScheduleMatch,
@@ -152,7 +163,7 @@ export const sideClub = (entry: MatchRow['entryA']) => {
 export const sidePlayers = (entry: MatchRow['entryA']) =>
   entry?.registration?.participants.map((p) => p.player.id) ?? [];
 
-async function loadTournament(tournamentId: string) {
+export async function loadTournament(tournamentId: string) {
   const t = await prisma.tournament.findFirst({
     where: { id: tournamentId, deletedAt: null },
     select: {
@@ -168,6 +179,7 @@ async function loadTournament(tournamentId: string) {
       noShowMinutes: true,
       restMinutes: true,
       courtsAvailable: true,
+      courtPlan: true,
       schedulePublishedAt: true,
       venue: { select: { id: true, numberOfCourts: true } },
     },
@@ -183,27 +195,26 @@ type TournamentRow = Awaited<ReturnType<typeof loadTournament>>;
  */
 async function ensureCourts(tx: Tx | typeof prisma, t: TournamentRow) {
   if (!t.venue) throw new AppError('noVenue');
-  const count = t.courtsAvailable ?? t.venue.numberOfCourts;
+  const numbers = courtNumbers(t);
   const find = () =>
     tx.court.findMany({
-      where: { venueId: t.venue!.id, number: { lte: count } },
+      where: { venueId: t.venue!.id, number: { in: numbers } },
       orderBy: { number: 'asc' },
       select: { id: true, number: true, name: true },
     });
   const existing = await find();
-  if (existing.length >= count) return existing;
+  if (existing.length >= numbers.length) return existing;
   const have = new Set(existing.map((c) => c.number));
   await tx.court.createMany({
-    data: Array.from({ length: count }, (_, i) => i + 1)
-      .filter((n) => !have.has(n))
-      .map((number) => ({ venueId: t.venue!.id, number })),
+    data: numbers.filter((n) => !have.has(n)).map((number) => ({ venueId: t.venue!.id, number })),
     skipDuplicates: true,
   });
   return find();
 }
 
 /**
- * The courts a tournament plays on: numbers 1 up to its own court count, or else the venue's.
+ * The courts a tournament plays on: the ones it booked, or else numbers 1 up to its own court
+ * count or the venue's.
  * A venue can have court rows above that number, so never list a venue's courts directly.
  */
 export async function tournamentCourts(tournamentId: string) {
@@ -217,20 +228,85 @@ export async function deskCourts(actor: Actor, tournamentId: string) {
   return tournamentCourts(tournamentId);
 }
 
-/** Playing days in UTC: each tournament day from the start time to the end time (Dutch time). */
-export function scheduleDays(
-  t: Pick<TournamentRow, 'startsOn' | 'endsOn' | 'dayStartTime' | 'dayEndTime'>,
+type PlanFields = Pick<
+  TournamentRow,
+  'startsOn' | 'endsOn' | 'dayStartTime' | 'dayEndTime' | 'courtsAvailable' | 'courtPlan'
+> & { venue: { numberOfCourts: number } | null };
+
+/** The tournament's days, "YYYY-MM-DD". */
+export function tournamentDates(t: Pick<TournamentRow, 'startsOn' | 'endsOn'>) {
+  const dates: string[] = [];
+  for (let d = new Date(t.startsOn); d <= t.endsOn; d = new Date(d.getTime() + 86_400_000))
+    dates.push(d.toISOString().slice(0, 10));
+  return dates;
+}
+
+/** Court bookings, breaks and order of play for the days the tournament has now. */
+export function courtPlanOf(t: Pick<PlanFields, 'startsOn' | 'endsOn' | 'courtPlan'>): CourtPlan {
+  const stored = courtPlanSchema.safeParse(t.courtPlan);
+  return planForDates(stored.success ? stored.data : EMPTY_COURT_PLAN, tournamentDates(t));
+}
+
+/** The courts and times of every day when no courts are booked. */
+export const courtDefaults = (t: PlanFields) => ({
+  from: t.dayStartTime ?? '09:00',
+  to: t.dayEndTime ?? '22:00',
+  courts: firstCourts(t.courtsAvailable ?? t.venue?.numberOfCourts ?? 0),
+});
+
+export const courtNumbers = (t: PlanFields) =>
+  bookedCourts(courtPlanOf(t)) ?? courtDefaults(t).courts;
+
+/**
+ * Playing days in UTC (Dutch clock times): the booked times per court minus breaks, or else
+ * every day from the start time to the end time.
+ */
+export function scheduleDays(t: PlanFields, courts: { id: string; number: number }[]) {
+  const ids = new Map(courts.map((c) => [c.number, c.id]));
+  return planDays(
+    courtPlanOf(t),
+    tournamentDates(t),
+    courtDefaults(t),
+    (date, hhmm) => amsterdamLocalToUtc(`${date}T${hhmm}`)!,
+    (number) => ids.get(number),
+  );
+}
+
+/** What the planner needs to know about the order of play. */
+export function playOrder(plan: CourtPlan) {
+  return {
+    leaguesFirst: plan.leaguesFirst === 'OFF' ? null : plan.leaguesFirst,
+    dateOf: (eventId: string) =>
+      plan.leaguesFirst === 'DAY' ? (plan.eventDays[eventId] ?? null) : null,
+  };
+}
+export const phaseOf = (draw: { stage: string; type: string }) =>
+  isKnockoutMatch(draw) ? ('KNOCKOUT' as const) : ('LEAGUE' as const);
+
+/** Planned matches still to play that break the order of play or a player's break. */
+export function orderProblems(
+  matches: Awaited<ReturnType<typeof tournamentMatches>>,
+  plan: CourtPlan,
+  days: PlanDay[],
 ) {
-  const days = [];
-  for (let d = new Date(t.startsOn); d <= t.endsOn; d = new Date(d.getTime() + 86_400_000)) {
-    const date = d.toISOString().slice(0, 10);
-    days.push({
-      date,
-      start: amsterdamLocalToUtc(`${date}T${t.dayStartTime ?? '09:00'}`)!,
-      end: amsterdamLocalToUtc(`${date}T${t.dayEndTime ?? '22:00'}`)!,
-    });
-  }
-  return days;
+  const order = playOrder(plan);
+  const planned = matches.filter((m) => m.slot);
+  const found = outOfOrder(
+    planned.map((m) => ({
+      matchId: m.id,
+      date: utcToAmsterdamLocal(m.slot!.startsAt).slice(0, 10),
+      eventDate: order.dateOf(m.draw.event.id),
+      start: m.slot!.startsAt,
+      end: m.slot!.endsAt,
+      players: [...sidePlayers(m.entryA), ...sidePlayers(m.entryB)],
+      phase: phaseOf(m.draw),
+    })),
+    days,
+    order.leaguesFirst,
+  );
+  for (const m of planned)
+    if (m.status !== 'SCHEDULED' && m.status !== 'CALLED') found.delete(m.id);
+  return found;
 }
 
 /** All matches of published draws that need a court (byes and cancelled ones don't). */
@@ -299,6 +375,7 @@ export async function proposeTournamentSchedule(
     select: { id: true, nextMatchId: true, loserNextMatchId: true },
   });
   const feeders = feedersOf(allMatches);
+  const order = playOrder(courtPlanOf(t));
   // Byes and walkovers never get a court: treat matches without a slot need as already done.
   const scheduledIds = new Set(matches.map((m) => m.id));
   const keep = (m: MatchRow) => m.slot && (m.status !== 'SCHEDULED' || mode === 'remaining');
@@ -308,6 +385,7 @@ export async function proposeTournamentSchedule(
     start: m.slot!.startsAt,
     end: m.slot!.endsAt,
     players: [...sidePlayers(m.entryA), ...sidePlayers(m.entryB)],
+    phase: phaseOf(m.draw),
   }));
   // Finished matches without a court (e.g. a walkover) count as done for their followers.
   const doneWithoutSlot = matches.filter(
@@ -328,10 +406,12 @@ export async function proposeTournamentSchedule(
       ),
       restMinutes: restFor(m, t.restMinutes),
       minutes: minutesFor(m, t),
+      phase: phaseOf(m.draw),
+      date: order.dateOf(m.draw.event.id),
     }));
   // Never plan in the past: today starts at the next 5-minute mark (tests plan fixed days).
   const floor = process.env.NODE_ENV === 'test' ? 0 : Math.ceil(Date.now() / 300_000) * 300_000;
-  const days = scheduleDays(t)
+  const days = scheduleDays(t, courts)
     .map((d) => ({ ...d, start: new Date(Math.max(d.start.getTime(), floor)) }))
     .filter(
       (d) =>
@@ -343,6 +423,7 @@ export async function proposeTournamentSchedule(
     courts: courts.map((c) => c.id),
     days,
     fixed,
+    leaguesFirst: order.leaguesFirst,
   });
   // Where these matches were before, to tell players what's new or moved (D85).
   const before = new Map(
@@ -921,7 +1002,7 @@ const STAGE_ORDER: Record<string, number> = { GROUP: 0, MAIN: 1, KNOCKOUT: 2 };
  * Match numbers unique within the tournament (per category, stage, round and group), so the
  * desk never sees two "#1"s; plus which match feeds which slot.
  */
-async function numbering(tournamentId: string): Promise<Numbering> {
+export async function numbering(tournamentId: string): Promise<Numbering> {
   const rows = await prisma.match.findMany({
     where: { draw: { status: { not: 'DRAFT' }, event: { tournamentId, deletedAt: null } } },
     select: {
@@ -992,10 +1073,27 @@ export async function getSchedule(actor: Actor, tournamentId: string, locale = a
         restMinutes: restOf.get(i.id)!,
       })),
   );
+  const days = scheduleDays(t, courts);
+  // Still to play, but outside the booked courts and times (or in a break): a warning only,
+  // because at the desk a late match has to go somewhere.
+  const outside = outsideBooking(
+    matches
+      .filter((m) => m.slot && (m.status === 'SCHEDULED' || m.status === 'CALLED'))
+      .map((m) => ({
+        matchId: m.id,
+        court: m.slot!.court.id,
+        start: m.slot!.startsAt,
+        end: m.slot!.endsAt,
+      })),
+    days,
+  );
   return {
     tournament: t,
     courts,
-    days: scheduleDays(t),
+    days,
+    plan: courtPlanOf(t),
+    outsideIds: new Set(outside),
+    orderProblems: orderProblems(matches, courtPlanOf(t), days),
     scheduled: items.filter((i) => i.startsAt),
     unscheduled: items.filter(
       (i) => !i.startsAt && (i.status === 'SCHEDULED' || i.status === 'CALLED'),

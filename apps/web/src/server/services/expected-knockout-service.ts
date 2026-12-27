@@ -23,7 +23,14 @@ import { writeAudit } from '../lib/audit';
 import type { RequestMeta } from '../lib/request-meta';
 import { assertCan } from './permissions';
 import { eventText } from './registration-service';
-import { knockoutRoundName, scheduleDays } from './schedule-service';
+import {
+  courtNumbers,
+  courtPlanOf,
+  knockoutRoundName,
+  phaseOf,
+  playOrder,
+  scheduleDays,
+} from './schedule-service';
 import type { Actor } from './session-service';
 
 /** SiteSetting key: the tournaments that switched the expected rounds off (ids). */
@@ -117,6 +124,7 @@ export async function expectedKnockout(
       singleGameMinutes: true,
       restMinutes: true,
       courtsAvailable: true,
+      courtPlan: true,
       venue: { select: { id: true, numberOfCourts: true } },
     },
   });
@@ -166,7 +174,7 @@ export async function expectedKnockout(
     },
     select: {
       id: true,
-      draw: { select: { eventId: true } },
+      draw: { select: { eventId: true, stage: true, type: true } },
       slot: { select: { courtId: true, startsAt: true, endsAt: true } },
       entryA: {
         select: {
@@ -192,15 +200,16 @@ export async function expectedKnockout(
       start: m.slot!.startsAt,
       end: m.slot!.endsAt,
       players: playersOf(m),
+      phase: phaseOf(m.draw),
     }));
 
-  const count = t.courtsAvailable ?? t.venue.numberOfCourts;
   const courts = await prisma.court.findMany({
-    where: { venueId: t.venue.id, number: { lte: count } },
+    where: { venueId: t.venue.id, number: { in: courtNumbers(t) } },
     orderBy: { number: 'asc' },
-    select: { id: true },
+    select: { id: true, number: true },
   });
   if (courts.length === 0) return [];
+  const playing = playOrder(courtPlanOf(t));
 
   const virtual: ScheduleMatch[] = [];
   const shapes = new Map<
@@ -279,6 +288,8 @@ export async function expectedKnockout(
                 .map((f) => `ko:${e.id}:${f.number}`),
         restMinutes,
         minutes: slotMinutes(bestOf, t),
+        phase: 'KNOCKOUT',
+        date: playing.dateOf(e.id),
       });
     }
     shapes.set(e.id, {
@@ -295,7 +306,7 @@ export async function expectedKnockout(
 
   // Never earlier than now: a group stage that runs late pushes the estimate with it.
   const floor = process.env.NODE_ENV === 'test' ? 0 : Math.ceil(now.getTime() / 300_000) * 300_000;
-  const days = scheduleDays(t)
+  const days = scheduleDays(t, courts)
     .map((d) => ({ ...d, start: new Date(Math.max(d.start.getTime(), floor)) }))
     .filter(
       (d) =>
@@ -307,6 +318,7 @@ export async function expectedKnockout(
     courts: courts.map((c) => c.id),
     days,
     fixed,
+    leaguesFirst: playing.leaguesFirst,
   });
   const slotOf = new Map(result.slots.map((s) => [s.matchId, s]));
 

@@ -734,6 +734,9 @@ model Tournament {
   noShowMinutes        Int                @default(10)
   restMinutes          Int                @default(20)
   dayEndTime           String?
+  /// Court bookings per day and time block, breaks and order of play (courtPlanSchema); null =
+  /// courtsAvailable from dayStartTime to dayEndTime, no break.
+  courtPlan            Json?
   schedulePublishedAt  DateTime?
   coverImageKey        String?
   logoKey              String?

@@ -9,6 +9,7 @@ import { bundlePricesValid } from '../rules/bundle-pricing';
 import { disciplinesForGender } from '../rules/eligibility';
 import { KO_SCORING_FROM } from '../rules/scoring';
 import { parseEuroToCents } from '../rules/money';
+import { BREAK_MODES, LEAGUES_FIRST } from '../rules/court-plan';
 import { amsterdamLocalToUtc, TIME_OF_DAY_PATTERN } from '../rules/time';
 import {
   DISCIPLINES,
@@ -190,6 +191,42 @@ export const clubSchema = z.object({
   venueId: optionalUuid,
 });
 export type ClubInput = z.infer<typeof clubSchema>;
+
+// ── Court bookings ────────────────────────────────────────────────────────────────
+
+const planDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'dateInvalid');
+/** Times are checked with the rest of the plan (courtPlanProblem), so the form can say where. */
+const planTime = z.string().max(5);
+/** Court bookings, breaks and order of play, as stored with the tournament (Tournament.courtPlan). */
+export const courtPlanSchema = z.object({
+  blocks: z
+    .array(
+      z.object({
+        date: planDate,
+        from: planTime,
+        to: planTime,
+        courts: z
+          .array(z.number().int().min(1).max(60))
+          .max(60)
+          .transform((list) => [...new Set(list)].sort((a, b) => a - b)),
+      }),
+    )
+    .max(200),
+  breaks: z
+    .array(
+      z.object({
+        date: planDate,
+        mode: z.enum(BREAK_MODES),
+        minutes: z.number().int().min(5).max(240),
+        from: planTime,
+        until: planTime,
+      }),
+    )
+    .max(60)
+    .refine((list) => new Set(list.map((b) => b.date)).size === list.length, 'invalid'),
+  leaguesFirst: z.enum(LEAGUES_FIRST),
+  eventDays: z.record(z.string().max(40), planDate),
+});
 
 // ── Tournaments ───────────────────────────────────────────────────────────────────
 

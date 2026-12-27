@@ -15,6 +15,7 @@ import type { RequestMeta } from '../lib/request-meta';
 import { setClubArchived, createClub, updateClub } from '../services/club-service';
 import { createEvent, deleteEvent, updateEvent } from '../services/event-service';
 import { LOGO_MAX_BYTES, removeTournamentLogo, setTournamentLogo } from '../services/logo-service';
+import { saveCourtPlan, type OutsideMatch } from '../services/court-plan-service';
 import { addSponsor, moveSponsor, removeSponsor } from '../services/sponsor-service';
 import { importTournamentEntries, type EntryImportResult } from '../services/entry-import-service';
 import {
@@ -540,4 +541,35 @@ export async function setSiteThemeAction(locale: AppLocale, formData: FormData) 
   await act(`/${locale}/admin/appearance`, (actor, meta) =>
     setSiteTheme(actor, { theme: formData.get('theme') }, meta),
   );
+}
+
+export type CourtPlanResult =
+  | { ok: true; saved: boolean; outside: OutsideMatch[]; outOfOrder: OutsideMatch[] }
+  | { ok: false; error: string };
+
+/** Court bookings: checks them against the planned matches, and stores them when confirmed. */
+export async function saveCourtPlanAction(
+  locale: AppLocale,
+  tournamentId: string,
+  plan: unknown,
+  confirm: boolean,
+): Promise<CourtPlanResult> {
+  try {
+    const result = await saveCourtPlan(
+      await actorOrThrow(),
+      tournamentId,
+      { plan, confirm },
+      await currentRequestMeta(),
+      locale,
+    );
+    if (result.saved) revalidatePath('/', 'layout');
+    return { ok: true, ...result };
+  } catch (error) {
+    if (!isAppError(error)) {
+      console.error('[court plan] failed', error);
+      return { ok: false, error: 'unexpected' };
+    }
+    const fields = error.details.fields as Record<string, string> | undefined;
+    return { ok: false, error: fields?.plan ?? error.code };
+  }
 }

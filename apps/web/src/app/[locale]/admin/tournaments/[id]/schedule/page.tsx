@@ -3,6 +3,7 @@ import type { AppLocale } from '@tourneasy/shared/i18n';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { CourtPlanSummary } from '@/components/admin/court-plan-editor';
 import { filterInputClass, PageHeader, StatusNotice } from '@/components/admin/ui';
 import { MatchLine } from '@/components/matches/match-line';
 import { ExportMenu } from '@/components/export-menu';
@@ -51,8 +52,20 @@ export default async function SchedulePage({ params, searchParams }: Props) {
   if (!schedule) notFound();
   const query = await searchParams;
   const ts = await getTranslations('Admin.schedule');
-  const { tournament, courts, days, scheduled, unscheduled, playedUnplanned, conflictIds } =
-    schedule;
+  const tp = await getTranslations('Admin.courtPlan');
+  const {
+    tournament,
+    courts,
+    days,
+    scheduled,
+    unscheduled,
+    playedUnplanned,
+    conflictIds,
+    plan,
+    outsideIds,
+    orderProblems,
+  } = schedule;
+  const planned = plan.blocks.length > 0 || plan.breaks.length > 0 || plan.leaguesFirst !== 'OFF';
   const published = !!tournament.schedulePublishedAt;
   const expectedOn = await isExpectedKnockoutOn(id);
   const byDay = days.map((d) => ({
@@ -109,7 +122,7 @@ export default async function SchedulePage({ params, searchParams }: Props) {
 
       <section className="space-y-3 rounded-lg border bg-card p-4 text-sm sm:p-6">
         <p>
-          {ts('settings', {
+          {ts(plan.blocks.length ? 'settingsBooked' : 'settings', {
             minutes: tournament.matchMinutes,
             single: tournament.singleGameMinutes,
             rest: tournament.restMinutes,
@@ -119,6 +132,25 @@ export default async function SchedulePage({ params, searchParams }: Props) {
           })}{' '}
           <Link href={`/admin/tournaments/${id}`} className="underline underline-offset-4">
             {ts('changeSettings')}
+          </Link>
+        </p>
+        {planned && (
+          <CourtPlanSummary
+            plan={plan}
+            days={days.map((d) => ({ date: d.date, label: formatDate(d.start, locale) }))}
+            defaults={{
+              from: tournament.dayStartTime ?? '09:00',
+              to: tournament.dayEndTime ?? '22:00',
+              courts: courts.map((c) => c.number),
+            }}
+          />
+        )}
+        <p>
+          <Link
+            href={`/admin/tournaments/${id}/settings#bookings`}
+            className="underline underline-offset-4"
+          >
+            {ts('changeBookings')}
           </Link>
         </p>
         {!tournament.venue && <p className="text-destructive">{ts('noVenue')}</p>}
@@ -146,6 +178,12 @@ export default async function SchedulePage({ params, searchParams }: Props) {
         </p>
         {conflictIds.size > 0 && (
           <p className="text-destructive">{ts('conflicts', { count: conflictIds.size })}</p>
+        )}
+        {outsideIds.size > 0 && (
+          <p className="text-destructive">{ts('outside', { count: outsideIds.size })}</p>
+        )}
+        {orderProblems.size > 0 && (
+          <p className="text-destructive">{ts('outOfOrder', { count: orderProblems.size })}</p>
         )}
       </section>
 
@@ -216,6 +254,14 @@ export default async function SchedulePage({ params, searchParams }: Props) {
                         <MatchLine item={item} locale={locale} showTime={false}>
                           {conflictIds.has(item.id) && (
                             <p className="text-xs text-destructive">{ts('restConflict')}</p>
+                          )}
+                          {outsideIds.has(item.id) && (
+                            <p className="text-xs text-destructive">{ts('outsideBooking')}</p>
+                          )}
+                          {orderProblems.has(item.id) && (
+                            <p className="text-xs text-destructive">
+                              {tp(`orderProblems.${orderProblems.get(item.id)!}`)}
+                            </p>
                           )}
                           {item.status === 'SCHEDULED' && (
                             <details className="text-xs">

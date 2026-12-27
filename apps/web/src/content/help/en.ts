@@ -446,6 +446,12 @@ export const en: Record<HelpGuideKey, HelpGuide> = {
             p: 'With the draws published, open **Schedule** and click **Propose schedule**. Tourneasy spreads the matches over the courts and days, using your match length and rest time, so no player is on two courts at once. Categories higher in the event list on the tournament **Overview** go on court first: use the ↑ and ↓ arrows there to give a category priority, then propose the schedule again.',
           },
           {
+            p: 'Did you book fewer courts later in the day? Enter it under **Settings**, **Court bookings and breaks**: one line per booking, for example 9 courts from 09:00 to 15:00 and then 6 courts from 15:00 to 18:00. The planner only uses the courts and times you booked. There you can also add a break (everyone at once, half the courts at a time, free time for every player, or between the leagues and the knockouts) and have all leagues finished before any knockout starts, for the whole tournament or per day.',
+          },
+          {
+            p: 'To see whether a booking is right, open **Court hours** and load your tournament. It plans the entries with the same rules, says which courts you can release or how much is missing, and compares other bookings. Your tournament only changes when you choose **Apply to tournament** and confirm.',
+          },
+          {
             p: 'Adjust any match by hand, then publish. Players get an email with their times and courts, and later changes are marked for them. Use **Export** for a PDF or Excel copy per day or per court, for the noticeboard at the venue.',
           },
           {

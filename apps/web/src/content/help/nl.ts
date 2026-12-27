@@ -455,6 +455,12 @@ export const nl: Record<HelpGuideKey, HelpGuide> = {
             p: 'Open met gepubliceerde schema’s de **Planning** en klik op **Planning voorstellen**. Tourneasy verdeelt de wedstrijden over de banen en dagen, met jouw wedstrijdduur en rusttijd, zodat niemand op twee banen tegelijk staat. Onderdelen die hoger in de lijst op het **Overzicht** van het toernooi staan, gaan eerst de baan op: geef een onderdeel voorrang met de pijlen ↑ en ↓ en stel de planning opnieuw voor.',
           },
           {
+            p: 'Heb je later op de dag minder banen gehuurd? Vul dat in bij **Instellingen**, **Baanhuur en pauzes**: één regel per huurperiode, bijvoorbeeld 9 banen van 09:00 tot 15:00 en daarna 6 banen van 15:00 tot 18:00. De planning gebruikt alleen de banen en tijden die je hebt gehuurd. Daar kies je ook een pauze (iedereen tegelijk, telkens de helft van de banen, vrije tijd voor elke speler, of tussen de poules en de knock-outs) en of alle poules klaar moeten zijn voordat er een knock-out begint, voor het hele toernooi of per dag.',
+          },
+          {
+            p: 'Wil je weten of je huur klopt? Open **Baanuren** en laad je toernooi. De inschrijvingen worden volgens dezelfde regels gepland; je ziet welke banen je kunt teruggeven of hoeveel er tekort is, en kunt andere huur vergelijken. Je toernooi verandert alleen als je **Toepassen op toernooi** kiest en bevestigt.',
+          },
+          {
             p: 'Pas wedstrijden met de hand aan en publiceer. Spelers krijgen een e-mail met hun tijden en banen, en latere wijzigingen worden voor hen gemarkeerd. Met **Exporteren** maak je een pdf of Excel per dag of per baan, voor het mededelingenbord in de hal.',
           },
           {

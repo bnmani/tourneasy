@@ -8,6 +8,7 @@ export * from './eligibility';
 export * from './bundle-pricing';
 export * from './draws';
 export * from './schedule';
+export * from './court-plan';
 export * from './scoring';
 export * from './phone';
 export * from './umpire';

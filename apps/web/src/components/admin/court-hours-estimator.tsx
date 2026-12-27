@@ -1,7 +1,17 @@
 'use client';
 
 import {
+  blockMinutes,
+  bookingOptions,
   categoryProblem,
+  courtPlanProblem,
+  EMPTY_COURT_PLAN,
+  toMinutes,
+  firstCourts,
+  withBlocks,
+  type BookingOption,
+  type CourtBlock,
+  type CourtPlan,
   estimateCourtHours,
   ESTIMATE_MATCH_LIMIT,
   KO_SCORING_FROM,
@@ -16,13 +26,14 @@ import {
   MATCHES_PER_ENTRY_OPTIONS,
 } from '@tourneasy/shared/schemas';
 import { useTranslations } from 'next-intl';
-import { useDeferredValue, useId, useMemo, useState, type ReactNode } from 'react';
+import { useDeferredValue, useId, useMemo, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
+import { useRouter } from '@/i18n/navigation';
+import type { CourtPlanSetup } from '@/server/services/court-plan-service';
+import { CourtPlanEditor, courtRanges, roundHours, type PlanDay } from './court-plan-editor';
+import { SaveCourtPlan, usePlanDays } from './court-plan-save';
+import { cardClass, Choice, gridClass, inputClass, Labelled, NumberInput } from './plan-fields';
 
-const inputClass =
-  'block h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-base shadow-sm placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:text-sm';
-const cardClass = 'min-w-0 space-y-4 rounded-lg border bg-card p-4 sm:p-6';
-const gridClass = 'grid items-end gap-4 sm:grid-cols-2 xl:grid-cols-4';
 // Category colours in the timeline; the first two are the match desk's court colours.
 const COLORS = [
   '#C8F135',
@@ -37,6 +48,10 @@ const COLORS = [
 
 type Category = {
   key: number;
+  /** From a loaded tournament: the category's id, its entries and the most it takes. */
+  id?: string;
+  teams?: string[][];
+  maxEntries?: number | null;
   discipline: (typeof DISCIPLINES)[number];
   name: string;
   drawType: (typeof DRAW_TYPES)[number];
@@ -78,7 +93,37 @@ const newCategory = (key: number, discipline: Category['discipline']): Category 
 const clamp = (value: string, min: number, max: number) =>
   Math.min(max, Math.max(min, Math.round(Number(value) || 0)));
 
+const idOf = (c: Category) => c.id ?? String(c.key);
+
+const fromTournament = (c: CourtPlanSetup['categories'][number], key: number): Category => {
+  const base = newCategory(key, c.discipline);
+  const text = (v: number | null, fallback: string) => (v === null ? fallback : String(v));
+  return {
+    ...base,
+    id: c.id,
+    teams: c.teams,
+    maxEntries: c.maxEntries,
+    name: c.name,
+    drawType: c.drawType,
+    entries: String(c.teams.length),
+    groupSize: text(c.groupSize, base.groupSize),
+    advancePerGroup: text(c.advancePerGroup, base.advancePerGroup),
+    matchesPerEntry: text(c.matchesPerEntry, base.matchesPerEntry),
+    knockoutSize: text(c.knockoutSize, base.knockoutSize),
+    bestOf: String(c.bestOf),
+    pointsToWin: String(c.pointsToWin),
+    pointsCap: String(c.pointsCap),
+    koScoringFrom: (c.koScoringFrom ?? '') as Category['koScoringFrom'],
+    koBestOf: text(c.koBestOf, base.koBestOf),
+    koPointsToWin: text(c.koPointsToWin, base.koPointsToWin),
+    koPointsCap: text(c.koPointsCap, base.koPointsCap),
+    restMinutes: text(c.restMinutes, ''),
+  };
+};
+
 const toRules = (c: Category): EstimateCategory => ({
+  id: idOf(c),
+  teams: c.teams,
   drawType: c.drawType,
   entries: clamp(c.entries, 0, 512),
   groupSize: clamp(c.groupSize, 3, 8),
@@ -105,72 +150,6 @@ function scoringChoices(drawType: string): readonly Category['koScoringFrom'][] 
 
 const clock = (d: Date) =>
   `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
-
-function Labelled({ label, children }: { label: ReactNode; children: ReactNode }) {
-  return (
-    <label className="grid min-w-0 gap-1.5 text-sm font-medium">
-      {label}
-      {children}
-    </label>
-  );
-}
-
-function Choice({
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  options: { value: string; label: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Labelled label={label}>
-      <select className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </Labelled>
-  );
-}
-
-function NumberInput({
-  label,
-  value,
-  min,
-  max,
-  placeholder,
-  strong,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  min: number;
-  max: number;
-  placeholder?: string;
-  strong?: boolean;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Labelled label={label}>
-      <input
-        type="number"
-        inputMode="numeric"
-        className={`${inputClass} ${strong ? 'border-2 border-primary font-bold' : ''}`}
-        value={value}
-        min={min}
-        max={max}
-        placeholder={placeholder}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </Labelled>
-  );
-}
 
 /** A select with an "i" button that explains the current choice, without taking up space. */
 function ChoiceWithInfo({
@@ -246,30 +225,124 @@ function ChoiceWithInfo({
   );
 }
 
-export function CourtHoursEstimator() {
+/** "9 × 6 h + 6 × 3 h" */
+const blockSum = (blocks: CourtBlock[], hours: (minutes: number) => string) =>
+  blocks
+    .map((b) => `${b.courts.length} × ${hours(toMinutes(b.to) - toMinutes(b.from))}`)
+    .join(' + ');
+
+/** Loads one of the user's tournaments; the address keeps it, so the page can be shared. */
+function LoadTournament({
+  tournaments,
+  current,
+}: {
+  tournaments: { id: string; name: string }[];
+  current: string;
+}) {
+  const t = useTranslations('Admin.courtHours');
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  return (
+    <div className="max-w-xl" aria-busy={pending}>
+      <Choice
+        label={t('load')}
+        value={current}
+        options={[
+          { value: '', label: t('loadNone') },
+          ...tournaments.map((x) => ({ value: x.id, label: x.name })),
+        ]}
+        onChange={(v) =>
+          startTransition(() =>
+            router.push(v ? `/admin/court-hours?tournament=${v}` : '/admin/court-hours'),
+          )
+        }
+      />
+      {pending && (
+        <p role="status" className="mt-1 text-sm text-muted-foreground">
+          {t('loading')}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function CourtHoursEstimator({
+  tournaments,
+  loaded,
+}: {
+  tournaments: { id: string; name: string }[];
+  loaded: CourtPlanSetup | null;
+}) {
+  const tp = useTranslations('Admin.courtPlan');
   const t = useTranslations('Admin.courtHours');
   const te = useTranslations('Admin.events');
   const td = useTranslations('Disciplines');
   const tdt = useTranslations('DrawTypes');
   const tdh = useTranslations('DrawTypeHelp');
   const [settings, setSettings] = useState({
-    courts: '6',
+    courts: String(loaded?.defaults.courts.length || 6),
     days: '1',
-    dayStartTime: '09:00',
-    dayEndTime: '22:00',
-    matchMinutes: '30',
-    singleGameMinutes: '15',
-    restMinutes: '20',
+    dayStartTime: loaded?.defaults.from ?? '09:00',
+    dayEndTime: loaded?.defaults.to ?? '22:00',
+    matchMinutes: String(loaded?.matchMinutes ?? 30),
+    singleGameMinutes: String(loaded?.singleGameMinutes ?? 15),
+    restMinutes: String(loaded?.restMinutes ?? 20),
     margin: '10',
   });
   const [categories, setCategories] = useState(() =>
-    (['HD', 'DD', 'GD'] as const).map((d, i) => newCategory(i, d)),
+    loaded
+      ? loaded.categories.map(fromTournament)
+      : (['HD', 'DD', 'GD'] as const).map((d, i) => newCategory(i, d)),
   );
+  const [entriesFrom, setEntriesFrom] = useState<'now' | 'max'>('now');
+  const takeEntries = (from: 'now' | 'max') => {
+    setEntriesFrom(from);
+    setCategories((list) =>
+      list.map((c) =>
+        c.teams
+          ? {
+              ...c,
+              entries: String(Math.max(c.teams.length, from === 'max' ? (c.maxEntries ?? 0) : 0)),
+            }
+          : c,
+      ),
+    );
+  };
+
+  // The days: the tournament's own, or made-up dates that only show as "Day 1", "Day 2".
+  const count = clamp(settings.days, 1, 7);
+  const dates = useMemo(
+    () =>
+      loaded?.dates ??
+      Array.from({ length: count }, (_, d) =>
+        new Date(Date.UTC(2000, 0, 1 + d)).toISOString().slice(0, 10),
+      ),
+    [loaded, count],
+  );
+  const dated = usePlanDays(dates);
+  const days: PlanDay[] = loaded
+    ? dated
+    : dates.map((date, i) => ({ date, label: t('day', { day: i + 1 }) }));
+  const dayLabel = (date: string) => days.find((d) => d.date === date)?.label ?? date;
+
+  const maxCourts = loaded?.maxCourts ?? 60;
+  const defaults = {
+    from: settings.dayStartTime || '09:00',
+    to: settings.dayEndTime || '22:00',
+    courts: firstCourts(clamp(settings.courts, 1, 60)),
+  };
+  const [plan, setPlan] = useState<CourtPlan>(loaded?.plan ?? EMPTY_COURT_PLAN);
+  // While a booking is half typed, the figures stay on the last one that was right.
+  const planProblem = courtPlanProblem(plan, dates, defaults, maxCourts);
+  const [validPlan, setValidPlan] = useState(plan);
+  if (!planProblem && validPlan !== plan) setValidPlan(plan);
   const input = useMemo(
     () => ({
       settings: {
         courts: clamp(settings.courts, 1, 60),
-        days: clamp(settings.days, 1, 7),
+        days: dates.length,
+        dates,
+        plan: validPlan,
         dayStartTime: settings.dayStartTime || '09:00',
         dayEndTime: settings.dayEndTime || '22:00',
         matchMinutes: clamp(settings.matchMinutes, 10, 120),
@@ -279,7 +352,7 @@ export function CourtHoursEstimator() {
       },
       categories,
     }),
-    [settings, categories],
+    [settings, categories, dates, validPlan],
   );
   // Planning hundreds of matches takes a moment: typing stays responsive.
   const planned = useDeferredValue(input);
@@ -295,26 +368,81 @@ export function CourtHoursEstimator() {
 
   const nameOf = (c: Category) => c.name.trim() || td(c.discipline);
   const singles = (c: Category) => c.discipline === 'HE' || c.discipline === 'DE';
-  const hours = (minutes: number) => t('hours', { hours: Math.round(minutes / 6) / 10 });
+  const hours = (minutes: number) => t('hours', { hours: roundHours(minutes) });
   const numbers = (list: readonly number[]) =>
     list.map((n) => ({ value: String(n), label: String(n) }));
 
-  const { courts } = planned.settings;
+  const courts = result.courts.length;
+  const booked = planned.settings.plan.blocks.length > 0;
   const multiDay = planned.settings.days > 1;
+  const { check, breakCost } = result;
+
+  // Other ways to book, worked out on request: each one means planning everything again.
+  const [comparing, startComparing] = useTransition();
+  const [compared, setCompared] = useState<{ of: typeof input; list: BookingOption[] } | null>(
+    null,
+  );
+  const options = compared?.of === planned ? compared.list : null;
+  const compare = () =>
+    startComparing(() =>
+      setCompared({
+        of: planned,
+        list: bookingOptions(planned.settings, planned.categories.map(toRules), maxCourts),
+      }),
+    );
+  // "Apply" stores what is on screen; courts and times changed above count as bookings too.
+  const changedDefaults =
+    !!loaded &&
+    (defaults.from !== loaded.defaults.from ||
+      defaults.to !== loaded.defaults.to ||
+      defaults.courts.length !== loaded.defaults.courts.length);
+  const planToSave = useMemo(
+    () =>
+      !plan.blocks.length && changedDefaults
+        ? withBlocks(plan, dates, {
+            from: settings.dayStartTime || '09:00',
+            to: settings.dayEndTime || '22:00',
+            courts: firstCourts(clamp(settings.courts, 1, 60)),
+          })
+        : plan,
+    [plan, changedDefaults, dates, settings],
+  );
   const active = result.used.filter((d) => d.play > 0);
   const fits = !result.tooMany && result.unscheduled.length === 0;
   const book = result.used.reduce((n, d) => n + d.book, 0);
-  const span = result.used.reduce((n, d) => n + d.play, 0);
+  // Court time until the last match ends: only what is booked, breaks left out.
+  const available = result.used.reduce((n, d) => {
+    const last = d.start.getTime() + d.play * 60_000;
+    return (
+      n +
+      (d.windows
+        ? d.windows.reduce(
+            (m, w) => m + Math.max(0, Math.min(w.end.getTime(), last) - w.start.getTime()) / 60_000,
+            0,
+          )
+        : d.play * courts)
+    );
+  }, 0);
   const playMinutes = result.matches.reduce((n, m) => n + m.minutes, 0);
   const placedMinutes = result.slots.reduce(
     (n, s) => n + (s.end.getTime() - s.start.getTime()) / 60_000,
     0,
   );
   const bookedUntil = (d: (typeof active)[number]) => new Date(d.start.getTime() + d.book * 60_000);
+  // The timeline runs to the end of the bookings, or to where the margin ends if that is later.
+  const shownUntil = (d: (typeof active)[number]) =>
+    d.windows ? new Date(Math.max(bookedUntil(d).getTime(), d.end.getTime())) : bookedUntil(d);
+  const place = (d: (typeof active)[number], from: Date, to: Date) => {
+    const total = shownUntil(d).getTime() - d.start.getTime();
+    return {
+      left: `${((from.getTime() - d.start.getTime()) / total) * 100}%`,
+      width: `${((to.getTime() - from.getTime()) / total) * 100}%`,
+    };
+  };
   const slotOf = new Map(result.slots.map((s) => [s.matchId, s]));
   const matchOf = new Map(result.matches.map((m) => [m.id, m]));
   const when = (d: Date) =>
-    multiDay ? `${t('day', { day: d.getUTCDate() })}, ${clock(d)}` : clock(d);
+    multiDay ? `${dayLabel(d.toISOString().slice(0, 10))}, ${clock(d)}` : clock(d);
   const latest = (ids: string[]) => {
     const ends = ids.flatMap((id) => slotOf.get(id)?.end.getTime() ?? []);
     return ends.length === ids.length && ends.length ? when(new Date(Math.max(...ends))) : '–';
@@ -340,13 +468,16 @@ export function CourtHoursEstimator() {
   const warning = result.tooMany
     ? t('tooMany', { limit: ESTIMATE_MATCH_LIMIT })
     : result.unscheduled.length
-      ? `${t('doesNotFit', {
-          count: result.unscheduled.length,
-          total: result.matches.length,
-          days: planned.settings.days,
-          courts,
-        })} ${result.courtsNeeded ? t('courtsNeeded', { courts: result.courtsNeeded }) : t('addTime')}`
-      : active.some((d) => bookedUntil(d) > d.end)
+      ? booked
+        ? tp('check.tooLittle', { count: result.unscheduled.length, total: result.matches.length })
+        : `${t('doesNotFit', {
+            count: result.unscheduled.length,
+            total: result.matches.length,
+            days: planned.settings.days,
+            courts,
+          })} ${result.courtsNeeded ? t('courtsNeeded', { courts: result.courtsNeeded }) : t('addTime')}`
+      : // With bookings, the booking check says this.
+        !booked && active.some((d) => bookedUntil(d) > d.end)
         ? t('marginPastEnd')
         : null;
 
@@ -358,15 +489,15 @@ export function CourtHoursEstimator() {
         ? active
             .map(
               (d) =>
-                `${multiDay ? `${t('day', { day: d.day + 1 })}: ` : ''}${clock(d.start)} – ${clock(bookedUntil(d))}`,
+                `${multiDay ? `${dayLabel(d.date)}: ` : ''}${clock(d.start)} – ${clock(bookedUntil(d))}`,
             )
             .join(' · ')
         : '',
     },
     {
       label: t('courtHours'),
-      value: fits ? hours(book * courts) : '–',
-      note: fits ? `${courts} × ${hours(book)}` : '',
+      value: fits ? hours(booked ? check.neededMinutes : book * courts) : '–',
+      note: fits ? (booked ? blockSum(check.need, hours) : `${courts} × ${hours(book)}`) : '',
     },
     {
       label: t('matches'),
@@ -375,13 +506,44 @@ export function CourtHoursEstimator() {
     },
     {
       label: t('inUse'),
-      value: span ? `${Math.round((placedMinutes / (span * courts)) * 100)}%` : '–',
+      value: available ? `${Math.round((placedMinutes / available) * 100)}%` : '–',
       note: t('inUseNote'),
     },
   ];
 
   return (
     <div className="space-y-6">
+      {tournaments.length > 0 && (
+        <section className={cardClass}>
+          <LoadTournament tournaments={tournaments} current={loaded?.id ?? ''} />
+          {loaded && (
+            <>
+              <p className="text-sm text-muted-foreground">{t('loaded')}</p>
+              {categories.some((c) => c.maxEntries) && (
+                <div className="max-w-xl">
+                  <Choice
+                    label={t('entriesFrom')}
+                    value={entriesFrom}
+                    options={[
+                      { value: 'now', label: t('entriesNow') },
+                      { value: 'max', label: t('entriesMax') },
+                    ]}
+                    onChange={(v) => takeEntries(v as 'now' | 'max')}
+                  />
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+      {planProblem && (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive px-4 py-3 text-sm font-medium text-destructive"
+        >
+          {tp('fixFirst')}
+        </p>
+      )}
       {warning && (
         <p
           role="alert"
@@ -402,25 +564,229 @@ export function CourtHoursEstimator() {
           </div>
         ))}
       </dl>
+      {breakCost && (
+        <p className="text-sm">
+          {breakCost.matches
+            ? tp('breakCost.matches', { count: breakCost.matches })
+            : tp('breakCost.minutes', { minutes: breakCost.minutes })}
+        </p>
+      )}
+
+      <section className={cardClass}>
+        <h2 className="text-lg font-semibold">{tp('check.title')}</h2>
+        {booked && !result.tooMany && result.matches.length > 0 && (
+          <>
+            <p className="font-medium" aria-live="polite">
+              {check.status === 'TOO_LITTLE'
+                ? [
+                    tp('check.tooLittle', {
+                      count: result.unscheduled.length,
+                      total: result.matches.length,
+                    }),
+                    result.extraCourts && tp('check.addCourts', { count: result.extraCourts }),
+                    check.longer &&
+                      tp('check.bookUntil', {
+                        times: dates
+                          .flatMap((date) => {
+                            const mine = check.longer!.filter((b) => b.date === date);
+                            if (!mine.length) return [];
+                            const end = mine
+                              .map((b) => b.to)
+                              .sort()
+                              .at(-1)!;
+                            return [multiDay ? `${dayLabel(date)} ${end}` : end];
+                          })
+                          .join(', '),
+                      }),
+                    !result.extraCourts && !check.longer && tp('check.addDays'),
+                  ]
+                    .filter(Boolean)
+                    .join(' ')
+                : tp(`check.${check.status}`, {
+                    hours: hours(Math.max(0, check.bookedMinutes - check.neededMinutes)),
+                  })}
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b align-bottom">
+                    {(['booking', 'courts', 'courtHours', 'advice'] as const).map((k, i) => (
+                      <th
+                        key={k}
+                        scope="col"
+                        className={`px-2 py-2 font-semibold ${i === 1 || i === 2 ? 'text-right' : 'text-left'}`}
+                      >
+                        {tp(`check.columns.${k}`)}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {check.blocks.map(({ block: b, releaseFrom }, i) => (
+                    <tr key={i} className="border-b">
+                      <th scope="row" className="px-2 py-2 text-left font-normal">
+                        {multiDay && `${dayLabel(b.date)}, `}
+                        {b.from} – {b.to}
+                      </th>
+                      <td className="px-2 py-2 text-right whitespace-nowrap">
+                        {b.courts.length} ({courtRanges(b.courts)})
+                      </td>
+                      <td className="px-2 py-2 text-right">{hours(blockMinutes([b]))}</td>
+                      <td className="px-2 py-2">
+                        {check.status === 'TOO_LITTLE' || !releaseFrom
+                          ? tp('check.keep')
+                          : releaseFrom === b.from
+                            ? tp('check.releaseAll')
+                            : tp('check.release', {
+                                count: b.courts.length,
+                                from: releaseFrom,
+                                to: b.to,
+                              })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot>
+                  <tr className="font-bold">
+                    <th scope="row" colSpan={2} className="px-2 py-2 text-left">
+                      {tp('check.bookedAndNeeded')}
+                    </th>
+                    <td className="px-2 py-2 text-right">{hours(check.bookedMinutes)}</td>
+                    <td className="px-2 py-2">
+                      {fits ? tp('check.needed', { hours: hours(check.neededMinutes) }) : '–'}
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          </>
+        )}
+        <p className="text-sm text-muted-foreground">{tp('check.compareIntro')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={comparing || result.tooMany || !!planProblem || !result.matches.length}
+          onClick={compare}
+        >
+          {tp(comparing ? 'check.comparing' : 'check.compare')}
+        </Button>
+        {options &&
+          (options.length ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm tabular-nums">
+                <thead>
+                  <tr className="border-b align-bottom">
+                    {(['option', 'bookings', 'courtHours'] as const).map((k) => (
+                      <th
+                        key={k}
+                        scope="col"
+                        className={`px-2 py-2 font-semibold ${k === 'courtHours' ? 'text-right' : 'text-left'}`}
+                      >
+                        {tp(`check.columns.${k}`)}
+                      </th>
+                    ))}
+                    <th scope="col">
+                      <span className="sr-only">{tp('check.use')}</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {options.map((o) => (
+                    <tr key={o.delta} className="border-b">
+                      <th scope="row" className="px-2 py-2 text-left font-normal">
+                        {o.delta === 0
+                          ? tp('check.sameCourts')
+                          : tp(o.delta < 0 ? 'check.fewer' : 'check.more', {
+                              count: Math.abs(o.delta),
+                            })}
+                      </th>
+                      <td className="px-2 py-2">
+                        {o.blocks.map((b, i) => (
+                          <span key={i} className="block">
+                            {multiDay && `${dayLabel(b.date)}, `}
+                            {tp('blockLine', {
+                              from: b.from,
+                              to: b.to,
+                              count: b.courts.length,
+                              courts: courtRanges(b.courts),
+                            })}
+                          </span>
+                        ))}
+                      </td>
+                      <td className="px-2 py-2 text-right">{hours(o.courtMinutes)}</td>
+                      <td className="px-2 py-2 text-right">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPlan(o.plan)}
+                        >
+                          {tp('check.use')}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="text-sm">{tp('check.noOptions')}</p>
+          ))}
+        {loaded && (
+          <div className="space-y-2 border-t pt-4">
+            <p className="text-sm">{tp('applyIntro', { tournament: loaded.name })}</p>
+            <p className="rounded-md border border-amber-500/60 bg-amber-500/10 px-4 py-3 text-sm font-medium">
+              {tp('applyWarning')}
+            </p>
+            <SaveCourtPlan
+              preview
+              tournamentId={loaded.id}
+              plan={planToSave}
+              stored={loaded.plan}
+              days={days}
+              defaults={loaded.defaults}
+              maxCourts={maxCourts}
+              label={tp('apply')}
+            />
+          </div>
+        )}
+      </section>
+
+      <section className={cardClass}>
+        <h2 className="text-lg font-semibold">{tp('title')}</h2>
+        <p className="text-sm text-muted-foreground">{tp('editorIntro')}</p>
+        <CourtPlanEditor
+          plan={plan}
+          onChange={setPlan}
+          days={days}
+          defaults={defaults}
+          maxCourts={maxCourts}
+          categories={categories.map((c) => ({ id: idOf(c), name: nameOf(c) }))}
+        />
+      </section>
 
       <section className={cardClass}>
         <h2 className="text-lg font-semibold">{t('setup')}</h2>
         <div className={gridClass}>
-          <NumberInput
-            label={t('courts')}
-            value={settings.courts}
-            min={1}
-            max={60}
-            onChange={set('courts')}
-          />
-          <NumberInput
-            label={t('days')}
-            value={settings.days}
-            min={1}
-            max={7}
-            onChange={set('days')}
-          />
-          {(['dayStartTime', 'dayEndTime'] as const).map((k) => (
+          {plan.blocks.length === 0 && (
+            <NumberInput
+              label={t('courts')}
+              value={settings.courts}
+              min={1}
+              max={60}
+              onChange={set('courts')}
+            />
+          )}
+          {!loaded && (
+            <NumberInput
+              label={t('days')}
+              value={settings.days}
+              min={1}
+              max={7}
+              onChange={set('days')}
+            />
+          )}
+          {(plan.blocks.length ? [] : (['dayStartTime', 'dayEndTime'] as const)).map((k) => (
             <Labelled key={k} label={t(k)}>
               <input
                 type="time"
@@ -731,15 +1097,26 @@ export function CourtHoursEstimator() {
                 <div key={d.day} className="space-y-1">
                   <p className="flex justify-between text-xs text-muted-foreground">
                     <span>
-                      {multiDay && `${t('day', { day: d.day + 1 })} · `}
+                      {multiDay && `${dayLabel(d.date)} · `}
                       {clock(d.start)}
                     </span>
-                    <span>{clock(bookedUntil(d))}</span>
+                    <span>{clock(shownUntil(d))}</span>
                   </p>
-                  {Array.from({ length: courts }, (_, court) => (
+                  {result.courts.map((court) => (
                     <div key={court} className="grid grid-cols-[4.5rem_1fr] items-center gap-2">
-                      <span className="text-xs">{t('court', { number: court + 1 })}</span>
-                      <div className="relative h-6 rounded bg-muted">
+                      <span className="text-xs">{t('court', { number: court })}</span>
+                      <div
+                        className={`relative h-6 overflow-hidden rounded ${d.windows ? 'border border-dashed' : 'bg-muted'}`}
+                      >
+                        {d.windows
+                          ?.filter((w) => w.court === String(court))
+                          .map((w) => (
+                            <span
+                              key={w.start.getTime()}
+                              className="absolute inset-y-0 bg-muted"
+                              style={place(d, w.start, w.end)}
+                            />
+                          ))}
                         {result.slots
                           .filter(
                             (s) =>
@@ -754,8 +1131,7 @@ export function CourtHoursEstimator() {
                                 title={label}
                                 className={`absolute inset-y-0.5 rounded-sm border ${m.knockout ? 'border-2 border-black' : 'border-background'}`}
                                 style={{
-                                  left: `${((s.start.getTime() - d.start.getTime()) / (d.book * 60_000)) * 100}%`,
-                                  width: `${((s.end.getTime() - s.start.getTime()) / (d.book * 60_000)) * 100}%`,
+                                  ...place(d, s.start, s.end),
                                   background: COLORS[m.category % COLORS.length],
                                 }}
                               />
@@ -776,11 +1152,16 @@ export function CourtHoursEstimator() {
               </li>
             ))}
           </ul>
-          <p className="text-sm text-muted-foreground">{t('knockoutOutline')}</p>
+          <p className="text-sm text-muted-foreground">
+            {t('knockoutOutline')}
+            {active.some((d) => d.windows) && ` ${tp('notBooked')}`}
+          </p>
         </section>
       )}
 
-      <p className="text-sm text-muted-foreground">{t('notCounted')}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(loaded ? 'notCountedLoaded' : 'notCounted')}
+      </p>
     </div>
   );
 }

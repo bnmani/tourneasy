@@ -1,8 +1,24 @@
 /**
  * Court-hours estimate: how long to book the hall before there are any entries. Builds the
  * matches each category's format would give and plans them with the site's own scheduler.
- * Not counted: a player entered in more than one category.
+ * With the real entries of a tournament, someone in several categories is one player here too.
  */
+import {
+  bookedCourts,
+  blockMinutes,
+  changeCourts,
+  EMPTY_COURT_PLAN,
+  endDaysAt,
+  extendDays,
+  firstCourts,
+  planDays,
+  planForDates,
+  toClock,
+  toMinutes,
+  withBlocks,
+  type CourtBlock,
+  type CourtPlan,
+} from './court-plan';
 import {
   bracketOrder,
   distributeGroups,
@@ -14,7 +30,13 @@ import {
   seededRng,
   type MatchPlan,
 } from './draws';
-import { defaultRestMinutes, proposeSchedule, slotMinutes, type ScheduleMatch } from './schedule';
+import {
+  defaultRestMinutes,
+  isKnockoutMatch,
+  proposeSchedule,
+  slotMinutes,
+  type ScheduleMatch,
+} from './schedule';
 import { rulesForMatch, type EventScoring, type MatchPosition } from './scoring';
 
 export type EstimateCategory = EventScoring & {
@@ -27,6 +49,10 @@ export type EstimateCategory = EventScoring & {
   knockoutSize: number;
   /** null = the tournament's rest (hybrid: shorter). */
   restMinutes: number | null;
+  /** Key in CourtPlan.eventDays. */
+  id?: string;
+  /** The players of each entry so far; entries beyond these are made up. */
+  teams?: string[][];
 };
 
 export type EstimateSettings = {
@@ -40,6 +66,10 @@ export type EstimateSettings = {
   restMinutes: number;
   /** Safety margin in percent. */
   margin: number;
+  /** The tournament's days ("YYYY-MM-DD"); made-up ones without. */
+  dates?: string[];
+  /** Bookings, breaks and order of play; bookings replace `courts` and the day times. */
+  plan?: CourtPlan;
 };
 
 export type EstimateMatch = ScheduleMatch & {
@@ -106,6 +136,8 @@ function categoryMatches(c: EstimateCategory, index: number, t: EstimateSettings
   const prefix = `c${index}`;
   const out: EstimateMatch[] = [];
   const restMinutes = c.restMinutes ?? defaultRestMinutes(c.drawType, t.restMinutes);
+  const teams = new Map(c.teams?.map((players, i) => [`${prefix}t${i}`, players]));
+  const date = t.plan?.leaguesFirst === 'DAY' ? t.plan.eventDays[c.id ?? ''] : undefined;
 
   const add = (
     position: MatchPosition,
@@ -115,6 +147,7 @@ function categoryMatches(c: EstimateCategory, index: number, t: EstimateSettings
   ): string => {
     const id = `${prefix}m${out.length + 1}`;
     const { bestOf } = rulesForMatch(c, position);
+    const knockout = isKnockoutMatch(position);
     out.push({
       id,
       category: index,
@@ -122,15 +155,14 @@ function categoryMatches(c: EstimateCategory, index: number, t: EstimateSettings
       bracket: position.bracket as ScheduleMatch['bracket'],
       round: position.round,
       number,
-      players,
+      players: players.flatMap((p) => teams.get(p) ?? [p]),
       feeders,
       restMinutes,
       minutes: slotMinutes(bestOf, t),
+      phase: knockout ? 'KNOCKOUT' : 'LEAGUE',
+      date,
       bestOf,
-      knockout:
-        position.stage === 'KNOCKOUT' ||
-        position.type === 'KNOCKOUT' ||
-        position.type === 'DOUBLE_KNOCKOUT',
+      knockout,
       otherScoring: rulesForMatch({ ...c, bestOf: 1, koBestOf: 3 }, position).bestOf === 3,
     });
     return id;
@@ -232,51 +264,177 @@ function categoryMatches(c: EstimateCategory, index: number, t: EstimateSettings
   return out;
 }
 
-export function estimateCourtHours(t: EstimateSettings, categories: EstimateCategory[]) {
+/** What the matches need, apart from the bookings: worked out once per estimate. */
+function trial(t: EstimateSettings, categories: EstimateCategory[]) {
+  const dates =
+    t.dates ??
+    Array.from({ length: t.days }, (_, d) =>
+      new Date(Date.UTC(2000, 0, 1 + d)).toISOString().slice(0, 10),
+    );
+  const plan = planForDates(t.plan ?? EMPTY_COURT_PLAN, dates);
   const matches = categories.flatMap((c, i) =>
-    categoryProblem(c) ? [] : categoryMatches(c, i, t),
+    categoryProblem(c) ? [] : categoryMatches(c, i, { ...t, plan }),
   );
-  const time = (day: number, hhmm: string) => {
-    const [h = 0, m = 0] = hhmm.split(':').map(Number);
-    // A plain clock on made-up dates: only the times of day matter.
-    return new Date(Date.UTC(2000, 0, 1 + day, h, m));
-  };
-  const days = Array.from({ length: t.days }, (_, d) => ({
-    start: time(d, t.dayStartTime),
-    end: time(d, t.dayEndTime),
-  }));
-  const tooMany = matches.length > ESTIMATE_MATCH_LIMIT;
-  const run = (courts: number) =>
-    proposeSchedule({
+  const defaults = { from: t.dayStartTime, to: t.dayEndTime, courts: firstCourts(t.courts) };
+  const run = (p: CourtPlan) => {
+    // A plain clock on these dates: only the times of day matter.
+    const days = planDays(p, dates, defaults, (d, hhmm) => new Date(`${d}T${hhmm}:00Z`), String);
+    const planned = proposeSchedule({
       matches,
-      courts: Array.from({ length: courts }, (_, k) => String(k)),
+      courts: (bookedCourts(p) ?? defaults.courts).map(String),
       days,
+      leaguesFirst: p.leaguesFirst === 'OFF' ? null : p.leaguesFirst,
     });
-  const { slots, unscheduled } = tooMany ? { slots: [], unscheduled: [] } : run(t.courts);
-  const used = days.map((day, index) => {
-    const mine = slots.filter((s) => s.start >= day.start && s.start < day.end);
-    const play = mine.length
-      ? (Math.max(...mine.map((s) => s.end.getTime())) - day.start.getTime()) / 60_000
-      : 0;
-    return {
-      day: index,
-      start: day.start,
-      end: day.end,
-      play,
-      book: Math.ceil((play * (1 + t.margin / 100)) / 30) * 30,
-    };
-  });
-  // The fewest courts that would fit everything, if more courts can solve it at all.
-  let courtsNeeded: number | null = null;
-  if (unscheduled.length && t.courts < MAX_COURTS && !run(MAX_COURTS).unscheduled.length) {
-    let low = t.courts + 1;
-    let high = MAX_COURTS;
+    const used = days.map((day, index) => {
+      const mine = planned.slots.filter((s) => s.start >= day.start && s.start < day.end);
+      const play = mine.length
+        ? (Math.max(...mine.map((s) => s.end.getTime())) - day.start.getTime()) / 60_000
+        : 0;
+      return {
+        day: index,
+        date: day.date,
+        start: day.start,
+        end: day.end,
+        windows: day.windows,
+        play,
+        book: Math.ceil((play * (1 + t.margin / 100)) / 30) * 30,
+      };
+    });
+    return { ...planned, used };
+  };
+  /** The same bookings, ending when the last match plus the margin is done. */
+  const needed = (p: CourtPlan, used: ReturnType<typeof run>['used']) =>
+    endDaysAt(
+      p,
+      Object.fromEntries(
+        used
+          .filter((d) => d.play > 0)
+          .map((d) => [
+            d.date,
+            Math.min(24 * 60 - 1, d.start.getUTCHours() * 60 + d.start.getUTCMinutes() + d.book),
+          ]),
+      ),
+    );
+  /** The smallest number in low..high that fits, if the highest does. */
+  const smallest = (low: number, high: number, fits: (n: number) => boolean) => {
+    if (low > high || !fits(high)) return null;
     while (low < high) {
       const mid = Math.floor((low + high) / 2);
-      if (run(mid).unscheduled.length) low = mid + 1;
-      else high = mid;
+      if (fits(mid)) high = mid;
+      else low = mid + 1;
     }
-    courtsNeeded = low;
+    return low;
+  };
+  const booked = withBlocks(plan, dates, defaults);
+  /** The bookings with every day's end moved until all matches fit; null when they never do. */
+  const longer = (p: CourtPlan) => {
+    const latest = Math.max(0, ...p.blocks.map((b) => toMinutes(b.to)));
+    const steps = smallest(
+      1,
+      Math.floor((24 * 60 - 1 - latest) / 30),
+      (n) => !run(extendDays(p, n * 30)).unscheduled.length,
+    );
+    return steps ? extendDays(p, steps * 30) : null;
+  };
+  return { dates, plan, matches, defaults, booked, run, needed, smallest, longer };
+}
+
+export type BookingStatus = 'FITS' | 'TIGHT' | 'TOO_MUCH' | 'TOO_LITTLE';
+
+export function estimateCourtHours(t: EstimateSettings, categories: EstimateCategory[]) {
+  const { plan, matches, defaults, booked, run, needed, smallest, longer } = trial(t, categories);
+  const tooMany = matches.length > ESTIMATE_MATCH_LIMIT;
+  const { slots, unscheduled, used } = tooMany
+    ? { slots: [], unscheduled: [], used: [] }
+    : run(plan);
+  const count = plan.blocks.length ? bookedCourts(plan)!.length : t.courts;
+  // The fewest extra courts that would fit everything, if more courts can solve it at all.
+  const extraCourts = unscheduled.length
+    ? smallest(1, MAX_COURTS - count, (n) => !run(changeCourts(booked, n)).unscheduled.length)
+    : null;
+  const need = needed(booked, used);
+
+  // What the breaks cost: the same plan without them.
+  let breakCost: { minutes: number; matches: number } | null = null;
+  if (plan.breaks.length && !tooMany) {
+    const without = run({ ...plan, breaks: [] });
+    const play = (list: typeof used) => list.reduce((n, d) => n + d.play, 0);
+    breakCost = {
+      minutes: Math.max(0, play(used) - play(without.used)),
+      matches: Math.max(0, unscheduled.length - without.unscheduled.length),
+    };
   }
-  return { matches, slots, unscheduled, used, courtsNeeded, tooMany };
+
+  const blocks = booked.blocks.map((block) => {
+    const day = used.find((d) => d.date === block.date);
+    const until = day?.play
+      ? toMinutes(toClock(day.start.getUTCHours() * 60 + day.start.getUTCMinutes() + day.book))
+      : 0;
+    const from = Math.max(until, toMinutes(block.from));
+    // Under half an hour is not worth a call to the hall.
+    return { block, releaseFrom: toMinutes(block.to) - from >= 30 ? toClock(from) : null };
+  });
+  const tight = used.some((d) => d.play > 0 && d.start.getTime() + d.book * 60_000 > +d.end);
+  const status: BookingStatus = unscheduled.length
+    ? 'TOO_LITTLE'
+    : tight
+      ? 'TIGHT'
+      : blocks.some((b) => b.releaseFrom)
+        ? 'TOO_MUCH'
+        : 'FITS';
+  return {
+    matches,
+    slots,
+    unscheduled,
+    used,
+    tooMany,
+    courts: bookedCourts(plan) ?? defaults.courts,
+    courtsNeeded: extraCourts && count + extraCourts,
+    extraCourts,
+    breakCost,
+    check: {
+      status,
+      blocks,
+      bookedMinutes: blockMinutes(booked.blocks),
+      /** The bookings as needed: until the last match plus the margin. */
+      need: need.blocks,
+      neededMinutes: blockMinutes(need.blocks),
+      /** Too little: the same courts, but booked until everything fits. */
+      longer: unscheduled.length ? (longer(booked)?.blocks ?? null) : null,
+    },
+  };
+}
+
+export type BookingOption = {
+  /** Courts more or fewer than now, in every booking. */
+  delta: number;
+  plan: CourtPlan;
+  blocks: CourtBlock[];
+  courtMinutes: number;
+};
+
+/** Other ways to book the same tournament: fewer or more courts, each until it all fits. */
+export function bookingOptions(
+  t: EstimateSettings,
+  categories: EstimateCategory[],
+  maxCourts = MAX_COURTS,
+): BookingOption[] {
+  const { booked, matches, run, needed, longer } = trial(t, categories);
+  if (!matches.length || matches.length > ESTIMATE_MATCH_LIMIT || !booked.blocks.length) return [];
+  const fewest = Math.min(...booked.blocks.map((b) => b.courts.length));
+  return [-2, -1, 0, 1, 2].flatMap((delta) => {
+    if (fewest + delta < 1) return [];
+    const changed = changeCourts(booked, delta);
+    if (changed.blocks.some((b) => b.courts.some((c) => c > maxCourts))) return [];
+    let plan = changed;
+    let result = run(plan);
+    if (result.unscheduled.length) {
+      const more = longer(changed);
+      if (!more) return [];
+      plan = more;
+      result = run(plan);
+    }
+    plan = needed(plan, result.used);
+    return [{ delta, plan, blocks: plan.blocks, courtMinutes: blockMinutes(plan.blocks) }];
+  });
 }
