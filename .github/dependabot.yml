@@ -15,6 +15,49 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    # Each Expo SDK supports specific versions of these, so they are updated together with
+    # `expo install --fix` when a new app build is made. The update-types line limits this to
+    # routine version updates: Dependabot still opens pull requests for security fixes.
+    ignore:
+      - dependency-name: expo
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: 'expo-*'
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: '@expo/*'
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: jest-expo
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: eslint-config-expo
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: react
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: react-dom
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: react-native
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: 'react-native-*'
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: '@react-native/*'
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: '@react-native-async-storage/*'
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: '@sentry/react-native'
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
+      - dependency-name: '@stripe/stripe-react-native'
+        update-types:
+          [version-update:semver-major, version-update:semver-minor, version-update:semver-patch]
 
   - package-ecosystem: github-actions
     directory: /
