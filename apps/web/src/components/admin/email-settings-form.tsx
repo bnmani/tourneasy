@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { FormError, SelectField, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { saveEmailSettingsAction } from '@/server/actions/email-settings-actions';
 
 export type EmailSettingsValues = {
@@ -26,7 +27,7 @@ export function EmailSettingsForm({
 }) {
   const t = useTranslations('Admin.emailSettings');
   const [state, action] = useActionState(
-    saveEmailSettingsAction.bind(null, locale),
+    bindAction(saveEmailSettingsAction, locale),
     initialFormState,
   );
   return (

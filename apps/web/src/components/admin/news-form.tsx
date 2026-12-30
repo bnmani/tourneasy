@@ -5,13 +5,14 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { FormError, SubmitButton, TextAreaField, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { createNewsAction } from '@/server/actions/news-actions';
 
 /** New news item for a tournament: English required, Dutch optional (D111). */
 export function NewsForm({ locale, tournamentId }: { locale: AppLocale; tournamentId: string }) {
   const t = useTranslations('Admin.news');
   const [state, action] = useActionState(
-    createNewsAction.bind(null, locale, tournamentId),
+    bindAction(createNewsAction, locale, tournamentId),
     initialFormState,
   );
   return (

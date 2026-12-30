@@ -7,11 +7,12 @@ import { useActionState } from 'react';
 import { FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Link } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import { resetPasswordAction } from '@/server/actions/auth-actions';
 
 export function ResetForm({ locale, token }: { locale: AppLocale; token: string }) {
   const t = useTranslations('Auth');
-  const [state, action] = useActionState(resetPasswordAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(resetPasswordAction, locale), initialFormState);
   const tokenFailed = state.error === 'tokenInvalid' || state.fields?.token;
   return (
     <form action={action} className="space-y-5" noValidate>

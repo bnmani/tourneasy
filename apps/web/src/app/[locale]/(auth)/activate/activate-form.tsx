@@ -14,6 +14,7 @@ import {
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Link } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import { activateAccountAction } from '@/server/actions/auth-actions';
 
 const linkClass = 'font-medium text-primary underline underline-offset-4';
@@ -35,7 +36,7 @@ export function ActivateForm({
   const t = useTranslations('Auth');
   const tg = useTranslations('Genders');
   const [state, action] = useActionState(
-    activateAccountAction.bind(null, locale),
+    bindAction(activateAccountAction, locale),
     initialFormState,
   );
   const [dateOfBirth, setDateOfBirth] = useState(String(state.values?.dateOfBirth ?? ''));

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useState } from 'react';
 import { FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { verifyLoginAction } from '@/server/actions/auth-actions';
 
 export function VerifyForm({
@@ -23,7 +24,7 @@ export function VerifyForm({
   passkey?: boolean;
 }) {
   const t = useTranslations('Auth.mfa');
-  const [state, action] = useActionState(verifyLoginAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(verifyLoginAction, locale), initialFormState);
   // The app's code is digits: open the number pad. Recovery codes have letters.
   const [recovery, setRecovery] = useState(!app);
   // Passkey only: nothing to type unless they ask for a recovery code.

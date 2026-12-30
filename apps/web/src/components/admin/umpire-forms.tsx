@@ -14,6 +14,7 @@ import type {
   UmpireFormState,
   UmpireReveal,
 } from '@/app/[locale]/admin/tournaments/[id]/umpires/state';
+import { bindAction } from '@/lib/bind-action';
 
 /** The PIN and QR code, once. Hiding it (or leaving the page) loses it for good. */
 function RevealPanel({ reveal, onHide }: { reveal: UmpireReveal; onHide?: () => void }) {
@@ -62,7 +63,7 @@ export function AddUmpireForm({
 }) {
   const t = useTranslations('Admin.umpires');
   const [state, action] = useActionState<UmpireFormState, FormData>(
-    createUmpireAction.bind(null, locale, tournamentId),
+    bindAction(createUmpireAction, locale, tournamentId),
     initialFormState,
   );
   const [hidden, setHidden] = useState<UmpireReveal | null>(null);
@@ -93,7 +94,7 @@ export function ResetUmpireForm({
 }) {
   const t = useTranslations('Admin.umpires');
   const [state, action] = useActionState<UmpireFormState, FormData>(
-    resetUmpireAction.bind(null, locale, tournamentId, umpireId),
+    bindAction(resetUmpireAction, locale, tournamentId, umpireId),
     initialFormState,
   );
   const [hidden, setHidden] = useState<UmpireReveal | null>(null);

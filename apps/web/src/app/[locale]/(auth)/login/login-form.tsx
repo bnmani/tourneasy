@@ -6,11 +6,12 @@ import { useActionState } from 'react';
 import { CheckboxField, FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Link } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import { loginAction } from '@/server/actions/auth-actions';
 
 export function LoginForm({ locale, next }: { locale: AppLocale; next?: string }) {
   const t = useTranslations('Auth.login');
-  const [state, action] = useActionState(loginAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(loginAction, locale), initialFormState);
   return (
     <form action={action} className="space-y-5" noValidate>
       <FormError state={state} />

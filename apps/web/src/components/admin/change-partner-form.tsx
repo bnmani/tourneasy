@@ -7,6 +7,7 @@ import { useActionState, useState } from 'react';
 import { FormError, FormSuccess, SubmitButton } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Button } from '@/components/ui/button';
+import { bindAction } from '@/lib/bind-action';
 import { changePartnerAction, type ChangePartnerState } from '@/server/actions/entry-admin-actions';
 import { PlayerChooser } from './add-entry-form';
 
@@ -32,7 +33,7 @@ export function ChangePartnerForm({
   const ta = useTranslations('Admin.addEntry');
   const te = useTranslations('Errors');
   const [state, action] = useActionState<ChangePartnerState, FormData>(
-    changePartnerAction.bind(null, locale, tournamentId, registrationId),
+    bindAction(changePartnerAction, locale, tournamentId, registrationId),
     initialFormState,
   );
   // A new answer redraws the fields with what was typed; choosing again hides the preview.

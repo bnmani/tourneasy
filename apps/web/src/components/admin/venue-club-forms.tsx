@@ -13,6 +13,7 @@ import {
   TextField,
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { saveClubAction, saveVenueAction } from '@/server/actions/admin-actions';
 
 export type VenueFormValues = Record<
@@ -50,7 +51,7 @@ export function VenueForm({
   const ta = useTranslations('Admin');
   const tp = useTranslations('Provinces');
   const [state, action] = useActionState(
-    saveVenueAction.bind(null, locale, venueId),
+    bindAction(saveVenueAction, locale, venueId),
     initialFormState,
   );
   return (
@@ -209,7 +210,7 @@ export function ClubForm({
   const ta = useTranslations('Admin');
   const tp = useTranslations('Provinces');
   const [state, action] = useActionState(
-    saveClubAction.bind(null, locale, clubId),
+    bindAction(saveClubAction, locale, clubId),
     initialFormState,
   );
   return (

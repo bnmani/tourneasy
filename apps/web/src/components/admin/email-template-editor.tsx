@@ -4,6 +4,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState, useEffect, useState } from 'react';
 import { FormError, FormSuccess } from '@/components/forms/fields';
 import { Button } from '@/components/ui/button';
+import { bindAction } from '@/lib/bind-action';
 import { cn } from '@/lib/utils';
 import {
   emailTemplateAction,
@@ -40,7 +41,7 @@ export function EmailTemplateEditor({
   const t = useTranslations('Admin.emailTemplates');
   const te = useTranslations('Errors');
   const [state, action, pending] = useActionState<EmailTemplateState, FormData>(
-    emailTemplateAction.bind(null, kind, lang),
+    bindAction(emailTemplateAction, kind, lang),
     {},
   );
   const value = (x: Text) => {

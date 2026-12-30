@@ -5,11 +5,12 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { CheckboxField, FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { deleteAccountAction } from '@/server/actions/account-actions';
 
 export function DeleteAccountForm({ locale }: { locale: AppLocale }) {
   const t = useTranslations('Privacy');
-  const [state, action] = useActionState(deleteAccountAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(deleteAccountAction, locale), initialFormState);
   return (
     <form action={action} className="space-y-4" noValidate>
       <FormError state={state} />

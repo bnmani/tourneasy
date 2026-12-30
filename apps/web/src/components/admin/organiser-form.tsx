@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { addOrganiserAction } from '@/server/actions/admin-actions';
 
 export function OrganiserForm({
@@ -16,7 +17,7 @@ export function OrganiserForm({
 }) {
   const t = useTranslations('Admin.tournaments');
   const [state, action] = useActionState(
-    addOrganiserAction.bind(null, locale, tournamentId),
+    bindAction(addOrganiserAction, locale, tournamentId),
     initialFormState,
   );
   return (

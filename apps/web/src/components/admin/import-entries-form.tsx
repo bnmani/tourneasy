@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
+import { bindAction } from '@/lib/bind-action';
 import { cn } from '@/lib/utils';
 import { FormError, FormSuccess, SubmitButton } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
@@ -19,7 +20,7 @@ export function ImportEntriesForm({
   const tp = useTranslations('Admin.players');
   const te = useTranslations('Errors');
   const [state, action] = useActionState<EntryImportState, FormData>(
-    importEntriesAction.bind(null, tournamentId),
+    bindAction(importEntriesAction, tournamentId),
     initialFormState,
   );
   return (
