@@ -18,6 +18,7 @@ import {
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Link } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import { registerAction } from '@/server/actions/auth-actions';
 
 const linkClass = 'font-medium text-primary underline underline-offset-4';
@@ -36,7 +37,7 @@ export function RegisterForm({
   const tc = useTranslations('Common');
   const td = useTranslations('Disciplines');
   const tg = useTranslations('Genders');
-  const [state, action] = useActionState(registerAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(registerAction, locale), initialFormState);
   // Only the categories this gender can play (D66).
   const [gender, setGender] = useState<string>(String(state.values?.gender ?? ''));
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : '/login';

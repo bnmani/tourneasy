@@ -6,6 +6,7 @@ import type { AppLocale } from '@tourneasy/shared/i18n';
 import { useTranslations } from 'next-intl';
 import { useActionState, useState, useTransition } from 'react';
 import { Button } from '@/components/ui/button';
+import { bindAction } from '@/lib/bind-action';
 import { cn } from '@/lib/utils';
 import {
   CheckboxGroup,
@@ -70,7 +71,7 @@ export function PlayerForm({
   const td = useTranslations('Disciplines');
   const tg = useTranslations('Genders');
   const [state, action] = useActionState(
-    savePlayerAction.bind(null, locale, playerId),
+    bindAction(savePlayerAction, locale, playerId),
     initialFormState,
   );
   // Only the categories this gender can play (D66).
@@ -235,7 +236,7 @@ export function MergePlayerForm({ locale, sourceId }: { locale: AppLocale; sourc
   const tg = useTranslations('Genders');
   const te = useTranslations('Errors');
   const [state, action] = useActionState(
-    mergePlayerAction.bind(null, locale, sourceId),
+    bindAction(mergePlayerAction, locale, sourceId),
     initialFormState,
   );
   const [number, setNumber] = useState('');

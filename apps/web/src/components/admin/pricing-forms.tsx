@@ -12,6 +12,7 @@ import {
   TextField,
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { saveClubDiscountAction, savePricingAction } from '@/server/actions/pricing-food-actions';
 
 const input =
@@ -40,7 +41,7 @@ export function PricingForm({
 }) {
   const t = useTranslations('Admin.pricing');
   const tp = useTranslations('Packages');
-  const [state, action] = useActionState(savePricingAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(savePricingAction, locale), initialFormState);
   const euros = (cents: number) => (cents / 100).toFixed(2).replace(/\.00$/, '');
   return (
     <form action={action} className="space-y-6" noValidate>
@@ -161,7 +162,7 @@ export function ClubDiscountForm({
 }) {
   const t = useTranslations('Admin.pricing');
   const [state, action] = useActionState(
-    saveClubDiscountAction.bind(null, locale),
+    bindAction(saveClubDiscountAction, locale),
     initialFormState,
   );
   return (

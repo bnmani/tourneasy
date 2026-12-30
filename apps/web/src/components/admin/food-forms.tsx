@@ -12,6 +12,7 @@ import {
   TextField,
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import {
   addDeskOrderAction,
   saveFoodItemAction,
@@ -31,7 +32,7 @@ export function FoodSettingsForm({
 }) {
   const t = useTranslations('Food.admin');
   const [state, action] = useActionState(
-    saveFoodSettingsAction.bind(null, locale, tournamentId),
+    bindAction(saveFoodSettingsAction, locale, tournamentId),
     initialFormState,
   );
   return (
@@ -89,7 +90,7 @@ export function FoodItemForm({
   const ta = useTranslations('Food.allergens');
   const te = useTranslations('Errors');
   const [state, action] = useActionState(
-    saveFoodItemAction.bind(null, locale, tournamentId, item?.id ?? null),
+    bindAction(saveFoodItemAction, locale, tournamentId, item?.id ?? null),
     initialFormState,
   );
   const chosen = (key: string) => {
@@ -212,8 +213,8 @@ export function DeskOrderForm({
   const t = useTranslations('Food.admin');
   const [state, action] = useActionState(
     order
-      ? updateDeskOrderAction.bind(null, locale, tournamentId, order.id)
-      : addDeskOrderAction.bind(null, locale, tournamentId),
+      ? bindAction(updateDeskOrderAction, locale, tournamentId, order.id)
+      : bindAction(addDeskOrderAction, locale, tournamentId),
     initialFormState,
   );
   const prefix = order ? `desk-${order.id}` : 'desk-new';

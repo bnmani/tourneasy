@@ -9,6 +9,7 @@ import { FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Button } from '@/components/ui/button';
 import { useRouter } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import {
   addPasskeyAction,
   passkeyRegistrationOptionsAction,
@@ -98,7 +99,7 @@ export function PasskeyRemove({
   const t = useTranslations('Security.passkey');
   const tm = useTranslations('Security.mfa');
   const [state, action] = useActionState(
-    removePasskeyAction.bind(null, locale, passkeyId),
+    bindAction(removePasskeyAction, locale, passkeyId),
     initialFormState,
   );
   return (

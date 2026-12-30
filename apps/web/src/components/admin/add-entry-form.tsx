@@ -15,6 +15,7 @@ import {
 import { FormError, FormSuccess, SubmitButton } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Button } from '@/components/ui/button';
+import { bindAction } from '@/lib/bind-action';
 import { cn } from '@/lib/utils';
 import {
   addEntryAction,
@@ -44,7 +45,7 @@ export function AddEntryForm({
   const t = useTranslations('Admin.addEntry');
   const te = useTranslations('Errors');
   const [state, action] = useActionState<AddEntryState, FormData>(
-    addEntryAction.bind(null, locale, tournamentId),
+    bindAction(addEntryAction, locale, tournamentId),
     initialFormState,
   );
   const [eventId, setEventId] = useState(events[0]?.id ?? '');

@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { CheckboxField, FormError, SubmitButton, TextAreaField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { submitFeedbackAction } from '@/server/actions/feedback-actions';
 
 /** A player's feedback on a finished tournament: a rating, a comment and one optional consent box. */
@@ -19,7 +20,7 @@ export function FeedbackForm({
 }) {
   const t = useTranslations('Feedback');
   const [state, action] = useActionState(
-    submitFeedbackAction.bind(null, locale, tournamentId, slug),
+    bindAction(submitFeedbackAction, locale, tournamentId, slug),
     initialFormState,
   );
   const rating = state.values?.rating;

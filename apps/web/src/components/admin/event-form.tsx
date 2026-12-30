@@ -19,6 +19,7 @@ import {
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { KnockoutPath } from '@/components/matches/knockout-path';
+import { bindAction } from '@/lib/bind-action';
 import { saveEventAction } from '@/server/actions/admin-actions';
 
 export type EventFormValues = {
@@ -68,7 +69,7 @@ export function EventForm({
   const tdt = useTranslations('DrawTypes');
   const tdh = useTranslations('DrawTypeHelp');
   const [state, action] = useActionState(
-    saveEventAction.bind(null, locale, tournamentId, eventId),
+    bindAction(saveEventAction, locale, tournamentId, eventId),
     initialFormState,
   );
   // React resets the form after each submit; radios fall back to their default, so the

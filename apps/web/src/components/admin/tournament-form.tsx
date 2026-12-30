@@ -20,6 +20,7 @@ import {
 } from '@/components/forms/fields';
 import { InfoTip } from '@/components/forms/info-tip';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { saveTournamentAction } from '@/server/actions/admin-actions';
 
 export type TournamentFormValues = {
@@ -73,7 +74,7 @@ export function TournamentForm({
   const tv = useTranslations('Admin.venues');
   const tp = useTranslations('Provinces');
   const [state, action] = useActionState(
-    saveTournamentAction.bind(null, locale, tournamentId),
+    bindAction(saveTournamentAction, locale, tournamentId),
     initialFormState,
   );
   // React resets the form after each submit: radio defaults follow the last submitted choice.

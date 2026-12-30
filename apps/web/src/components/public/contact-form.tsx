@@ -14,6 +14,7 @@ import {
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Link } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import { CONTACT_EMAIL } from '@/lib/site';
 import { sendContactAction } from '@/server/actions/contact-actions';
 
@@ -25,7 +26,7 @@ export function ContactForm({
   prefill: { name: string; email: string; phone?: string | null } | null;
 }) {
   const t = useTranslations('Contact');
-  const [state, action] = useActionState(sendContactAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(sendContactAction, locale), initialFormState);
   const heading = 'font-heading text-3xl font-bold tracking-tight sm:text-4xl';
 
   if (state.ok) {

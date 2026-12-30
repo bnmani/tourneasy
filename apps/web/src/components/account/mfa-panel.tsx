@@ -7,6 +7,7 @@ import { FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Button } from '@/components/ui/button';
 import { useRouter } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import {
   type CodesState,
   confirmMfaAction,
@@ -132,7 +133,7 @@ export function MfaNewCodes({ app = true }: { app?: boolean }) {
 
 export function MfaDisable({ locale, staff }: { locale: AppLocale; staff: boolean }) {
   const t = useTranslations('Security.mfa');
-  const [state, action] = useActionState(disableMfaAction.bind(null, locale), initialFormState);
+  const [state, action] = useActionState(bindAction(disableMfaAction, locale), initialFormState);
   return (
     <details className="text-sm">
       <summary className="cursor-pointer font-medium text-destructive">{t('disable')}</summary>

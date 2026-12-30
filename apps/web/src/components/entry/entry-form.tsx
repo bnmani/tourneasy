@@ -9,6 +9,7 @@ import { FormError, PhoneField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
+import { bindAction } from '@/lib/bind-action';
 import { cn } from '@/lib/utils';
 import { enterAction } from '@/server/actions/registration-actions';
 import { PartnerPicker } from './partner-picker';
@@ -54,7 +55,7 @@ export function EntryForm({
 }) {
   const t = useTranslations('Entry');
   const te = useTranslations('Errors');
-  const [state, dispatch] = useActionState(enterAction.bind(null, locale, slug), initialFormState);
+  const [state, dispatch] = useActionState(bindAction(enterAction, locale, slug), initialFormState);
   const [pending, startTransition] = useTransition();
   const [selected, setSelected] = useState<string[]>([]);
   const [looking, setLooking] = useState<Record<string, boolean>>({});

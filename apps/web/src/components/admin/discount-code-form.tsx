@@ -11,6 +11,7 @@ import {
   TextField,
 } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { createDiscountCodeAction } from '@/server/actions/payment-actions';
 
 /** Owner: a new entry discount code (D111). */
@@ -23,7 +24,7 @@ export function DiscountCodeForm({
 }) {
   const t = useTranslations('Admin.codes');
   const [state, action] = useActionState(
-    createDiscountCodeAction.bind(null, locale),
+    bindAction(createDiscountCodeAction, locale),
     initialFormState,
   );
   return (

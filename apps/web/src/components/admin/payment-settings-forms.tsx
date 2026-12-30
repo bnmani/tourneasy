@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useActionState } from 'react';
 import { FormError, SubmitButton, TextField } from '@/components/forms/fields';
 import { initialFormState } from '@/components/forms/form-state';
+import { bindAction } from '@/lib/bind-action';
 import { savePaymentSettingsAction, unlockSettingsAction } from '@/server/actions/payment-actions';
 
 /** Password prompt that unlocks the Stripe settings (D54). */
@@ -17,7 +18,7 @@ export function UnlockSettingsForm({
 }) {
   const t = useTranslations('Admin.paymentSettings');
   const [state, action] = useActionState(
-    unlockSettingsAction.bind(null, locale, page),
+    bindAction(unlockSettingsAction, locale, page),
     initialFormState,
   );
   return (
@@ -51,7 +52,7 @@ export function PaymentSettingsForm({
 }) {
   const t = useTranslations('Admin.paymentSettings');
   const [state, action] = useActionState(
-    savePaymentSettingsAction.bind(null, locale),
+    bindAction(savePaymentSettingsAction, locale),
     initialFormState,
   );
   return (
